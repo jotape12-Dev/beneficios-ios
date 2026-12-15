@@ -30,7 +30,10 @@ final class CollaboratorJourneyUITests: XCTestCase {
     private func login() {
         let user = app.textFields["login.username"]
         XCTAssertTrue(user.waitForExistence(timeout: 15))
-        replaceText(in: user, with: "colaborador.demo@example.invalid", placeholder: "Usuário")
+        // Após logout o app mantém o usuário (só a senha é apagada); com texto grande o valor vem truncado.
+        if !((user.value as? String) ?? "").hasPrefix("colaborador.demo@") {
+            replaceText(in: user, with: "colaborador.demo@example.invalid", placeholder: "Usuário")
+        }
         replaceText(in: app.secureTextFields["login.password"], with: "password", placeholder: "Senha")
         app.buttons["login.submit"].tap()
         dismissSavePasswordSheet()
@@ -41,7 +44,8 @@ final class CollaboratorJourneyUITests: XCTestCase {
     private func replaceText(in field: XCUIElement, with text: String, placeholder: String) {
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         if let current = field.value as? String, !current.isEmpty, current != placeholder {
-            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
+            // O valor pode vir truncado na árvore de acessibilidade com texto grande: apagar com folga.
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: max(current.count, 48) + 4))
         }
         field.typeText(text)
     }
@@ -62,8 +66,14 @@ final class CollaboratorJourneyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["attempts.ask"].waitForExistence(timeout: 15))
     }
 
-    private func row(labelPrefix: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", labelPrefix)).firstMatch
+    /// A lista é preguiçosa: com texto grande a linha pode estar fora da tela e ainda não existir.
+    private func row(labelPrefix: String, index: Int = 0) -> XCUIElement {
+        let match = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", labelPrefix))
+        var n = 0
+        while match.count <= index && n < 10 { app.swipeUp(); n += 1 }
+        let element = match.element(boundBy: index)
+        scrollTo(element)
+        return element
     }
 
     private func scrollTo(_ element: XCUIElement, max: Int = 8) {
@@ -85,8 +95,12 @@ final class CollaboratorJourneyUITests: XCTestCase {
         let message = app.staticTexts["diagnosis.message"]
         XCTAssertTrue(message.waitForExistence(timeout: 20))
         XCTAssertTrue(message.label.contains("recusada"), message.label)
-        XCTAssertTrue(app.descendants(matching: .any)["diagnosis.nextStep"].exists, "próximo passo")
-        XCTAssertTrue(app.descendants(matching: .any)["diagnosis.decisionDate"].exists, "data da decisão")
+        for id in ["diagnosis.nextStep", "diagnosis.decisionDate"] {
+            let element = app.descendants(matching: .any)[id]
+            var n = 0
+            while !element.exists && n < 8 { app.swipeUp(); n += 1 }
+            XCTAssertTrue(element.exists, id)
+        }
         capture("recusa")
     }
 
@@ -145,11 +159,14 @@ final class CollaboratorJourneyUITests: XCTestCase {
         openAttempts()
         var found = false
         for i in 0..<2 {
-            let declined = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recusada, R$ 82,00'")).element(boundBy: i)
+            let declined = row(labelPrefix: "Recusada, R$ 82,00", index: i)
             guard declined.waitForExistence(timeout: 10) else { break }
             declined.tap()
             let link = app.buttons["attempt.alternatives"]
-            if link.waitForExistence(timeout: 5) { found = true; link.tap(); break }
+            _ = app.descendants(matching: .any)["attempt.status"].waitForExistence(timeout: 10)
+            var n = 0
+            while !link.exists && n < 6 { app.swipeUp(); n += 1 }
+            if link.exists { scrollTo(link); found = true; link.tap(); break }
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
         XCTAssertTrue(found, "recusa por categoria deve oferecer alternativas")
@@ -160,6 +177,8 @@ final class CollaboratorJourneyUITests: XCTestCase {
         let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'alternatives.row.'"))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 15))
         XCTAssertTrue(rows.firstMatch.label.contains("Bairro Aurora"))
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "teclado não pode cobrir os resultados")
+        scrollTo(rows.firstMatch)
         capture("alternativas")
     }
 

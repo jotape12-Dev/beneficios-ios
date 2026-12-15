@@ -6,6 +6,18 @@ import BeneficiosCore
 /// devolve posição das lojas). Estado de cada loja sempre por texto + ícone, nunca só por cor.
 struct AlternativesView: View {
     @State var model: AlternativesViewModel
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @FocusState private var neighborhoodFocused: Bool
+
+    /// Com tamanhos de acessibilidade, campo e botão ficam empilhados (lado a lado o texto é cortado).
+    private var fieldLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout())
+    }
+
+    private func searchNeighborhood() {
+        neighborhoodFocused = false // o teclado não pode cobrir os resultados
+        Task { await model.searchNeighborhood() }
+    }
 
     var body: some View {
         List {
@@ -17,13 +29,14 @@ struct AlternativesView: View {
                 }
                 .accessibilityHint("Pede permissão só durante o uso. A posição é arredondada para cerca de 1 km.")
                 .accessibilityIdentifier("alternatives.nearMe")
-                HStack {
+                fieldLayout {
                     TextField("Ou digite um bairro", text: $model.neighborhood)
                         .textInputAutocapitalization(.words)
                         .submitLabel(.search)
-                        .onSubmit { Task { await model.searchNeighborhood() } }
+                        .focused($neighborhoodFocused)
+                        .onSubmit { searchNeighborhood() }
                         .accessibilityIdentifier("alternatives.neighborhood")
-                    Button("Buscar") { Task { await model.searchNeighborhood() } }
+                    Button("Buscar", action: searchNeighborhood)
                         .disabled(model.neighborhood.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityIdentifier("alternatives.searchNeighborhood")
                 }
@@ -83,10 +96,8 @@ struct MerchantRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(merchant.name).font(.body.weight(.semibold))
-            HStack(spacing: 8) {
-                Text(merchant.neighborhood)
-                if let d = MerchantText.distance(merchant.approximateDistanceM) { Text("· \(d)") }
-            }
+            Text([merchant.neighborhood, MerchantText.distance(merchant.approximateDistanceM)]
+                .compactMap { $0 }.joined(separator: " · "))
             .font(.callout).foregroundStyle(.secondary)
             Label(merchant.statusLabel, systemImage: MerchantText.symbol(merchant.status)).font(.caption)
         }
