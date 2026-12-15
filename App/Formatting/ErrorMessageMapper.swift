@@ -1,0 +1,90 @@
+import Foundation
+import BeneficiosCore
+
+enum ErrorContext {
+    case login
+    case general
+    case purchase
+    case reversal
+}
+
+enum ErrorMessageMapper {
+    static let purchaseRefused = "Compra não permitida: saldo insuficiente ou categoria incompatível."
+
+    static func message(for error: Error, context: ErrorContext = .general) -> String {
+        guard let apiError = error as? APIError else {
+            return "Ocorreu um erro inesperado. Tente novamente."
+        }
+
+        switch apiError {
+        case .invalidCredentials:
+            return "Usuário ou senha inválidos."
+        case .sessionExpired:
+            return context == .login
+                ? "Usuário ou senha inválidos."
+                : "Sua sessão expirou. Faça login novamente."
+        case .forbidden:
+            return "Você não tem permissão para realizar esta ação."
+        case .notFound:
+            return context == .reversal
+                ? "Compra não encontrada. Verifique o ID informado."
+                : "Registro não encontrado. Verifique o identificador informado."
+        case .validation:
+            return "Dados inválidos. Confira os campos preenchidos e tente novamente."
+        case .unprocessable(let detail):
+            switch context {
+            case .reversal:
+                // Estorno: usa o detail do backend (sanitizado) — "lançamento não é compra".
+                let clean = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+                return clean.isEmpty ? "Este lançamento não é uma compra e não pode ser estornado." : clean
+            case .purchase:
+                // A17: saldo insuficiente e categoria incompatível têm o mesmo detail; mensagem única.
+                return purchaseRefused
+            default:
+                return "Operação não permitida para os dados informados."
+            }
+        case .conflict:
+            switch context {
+            case .reversal: return "Esta compra já foi estornada."
+            case .purchase: return "Conflito na requisição: esta tentativa já foi usada com outros dados. Inicie uma nova compra."
+            default: return "Operação não concluída por conflito de estado."
+            }
+        case .lockTimeout:
+            return "O sistema está ocupado no momento. Tente novamente."
+        case .network:
+            return "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente."
+        case .server:
+            return "Erro temporário no servidor. Tente novamente em instantes."
+        case .decoding:
+            return "Resposta inesperada do servidor. Tente novamente."
+        }
+    }
+
+    /// Resultado incerto/transitório: o reenvio reutiliza a MESMA chave de idempotência (P3/A8).
+    static func isRetryablePurchaseError(_ error: Error) -> Bool {
+        guard let apiError = error as? APIError else { return false }
+        switch apiError {
+        case .lockTimeout, .network, .server, .decoding: return true
+        default: return false
+        }
+    }
+
+    static func isSessionExpired(_ error: Error) -> Bool {
+        (error as? APIError) == .sessionExpired
+    }
+}
+
+enum CategoryLabel {
+    static func text(for raw: String) -> String {
+        switch raw.uppercased() {
+        case "REFEICAO", "REFEIÇÃO": return "Refeição"
+        case "ALIMENTACAO", "ALIMENTAÇÃO": return "Alimentação"
+        default: return raw
+        }
+    }
+}
+
+extension UUID {
+    /// A4: exibição, cópia e Idempotency-Key em minúsculas.
+    var lowercasedString: String { uuidString.lowercased() }
+}

@@ -3,9 +3,11 @@ import BeneficiosCore
 
 @main
 struct BeneficiosApp: App {
+    @State private var root = RootViewModel.live()
+
     var body: some Scene {
         WindowGroup {
-            Text("BeneficiosApp")
+            RootView(root: root)
         }
     }
 }

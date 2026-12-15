@@ -1,0 +1,166 @@
+import Foundation
+import Observation
+import BeneficiosCore
+
+struct SessionPurchaseItem: Identifiable, Equatable {
+    let lancamentoId: Int64
+    let carteiraId: UUID
+    let valorCentavos: Int64
+    var estornada: Bool
+
+    var id: Int64 { lancamentoId }
+}
+
+@MainActor
+@Observable
+final class MerchantViewModel {
+    private let api: any BeneficiosAPI
+    private let purchaseAttempt: PurchaseAttempt
+    private let onSessionExpired: () -> Void
+
+    var walletIdInput: String = ""
+    var amountInput: String = ""
+    private(set) var isSubmittingPurchase: Bool = false
+    private(set) var purchaseError: String?
+    private(set) var canRetrySameKey: Bool = false
+    private(set) var lastPurchaseReceipt: PurchaseReceipt?
+
+    private(set) var sessionHistory: [SessionPurchaseItem] = []
+
+    var manualReversalIdInput: String = ""
+    private(set) var reversingPurchaseId: Int64?
+    private(set) var isReversingManual: Bool = false
+    private(set) var reversalError: String?
+    private(set) var lastReversalReceipt: ReversalReceipt?
+
+    init(
+        api: any BeneficiosAPI,
+        purchaseAttempt: PurchaseAttempt = PurchaseAttempt(),
+        onSessionExpired: @escaping () -> Void
+    ) {
+        self.api = api
+        self.purchaseAttempt = purchaseAttempt
+        self.onSessionExpired = onSessionExpired
+    }
+
+    var parsedWalletId: UUID? {
+        UUID(uuidString: walletIdInput.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    var parsedAmountCents: Int64? {
+        Money.parse(amountInput)
+    }
+
+    var canSubmitPurchase: Bool {
+        !isSubmittingPurchase && parsedWalletId != nil && parsedAmountCents != nil
+    }
+
+    var parsedManualReversalId: Int64? {
+        let trimmed = manualReversalIdInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let value = Int64(trimmed), value > 0 else { return nil }
+        return value
+    }
+
+    /// Logout / 401 (P18): descarta a tentativa e a chave de idempotência pendentes.
+    func resetPurchaseAttempt() {
+        purchaseAttempt.reset()
+        canRetrySameKey = false
+    }
+
+    private func handleExpired() {
+        resetPurchaseAttempt()
+        onSessionExpired()
+    }
+
+    func submitPurchase() async {
+        // A8a (camada de UI): duplo toque enquanto há requisição em voo é ignorado.
+        guard !isSubmittingPurchase else { return }
+        purchaseError = nil
+        canRetrySameKey = false
+        lastPurchaseReceipt = nil
+
+        guard let carteiraId = parsedWalletId else {
+            purchaseError = "Informe um UUID de carteira válido."
+            return
+        }
+        guard let valorCentavos = parsedAmountCents, valorCentavos > 0 else {
+            purchaseError = "Informe um valor maior que zero (ex.: 25,50)."
+            return
+        }
+
+        isSubmittingPurchase = true
+        defer { isSubmittingPurchase = false }
+
+        do {
+            let receipt = try await purchaseAttempt.submit(
+                carteiraId: carteiraId,
+                valorCentavos: valorCentavos,
+                using: api
+            )
+            lastPurchaseReceipt = receipt
+            if !sessionHistory.contains(where: { $0.lancamentoId == receipt.lancamentoId }) {
+                sessionHistory.insert(
+                    SessionPurchaseItem(
+                        lancamentoId: receipt.lancamentoId,
+                        carteiraId: receipt.carteiraId,
+                        valorCentavos: receipt.valorCentavos,
+                        estornada: false
+                    ),
+                    at: 0
+                )
+            }
+        } catch {
+            if let e = error as? PurchaseAttemptError, e == .alreadyInFlight { return }
+            if ErrorMessageMapper.isSessionExpired(error) { handleExpired(); return }
+            canRetrySameKey = ErrorMessageMapper.isRetryablePurchaseError(error)
+            purchaseError = ErrorMessageMapper.message(for: error, context: .purchase)
+        }
+    }
+
+    func reverseFromHistory(purchaseId: Int64) async {
+        guard reversingPurchaseId == nil, !isReversingManual else { return }
+
+        reversalError = nil
+        lastReversalReceipt = nil
+        reversingPurchaseId = purchaseId
+        defer { reversingPurchaseId = nil }
+
+        await executeReversal(purchaseId: purchaseId)
+    }
+
+    func reverseManualId() async {
+        guard reversingPurchaseId == nil, !isReversingManual else { return }
+        reversalError = nil
+        lastReversalReceipt = nil
+
+        guard let purchaseId = parsedManualReversalId else {
+            reversalError = "Informe um ID numérico válido de compra."
+            return
+        }
+
+        isReversingManual = true
+        defer { isReversingManual = false }
+
+        await executeReversal(purchaseId: purchaseId)
+        if lastReversalReceipt != nil {
+            manualReversalIdInput = ""
+        }
+    }
+
+    private func executeReversal(purchaseId: Int64) async {
+        do {
+            let receipt = try await api.reverse(compraId: purchaseId)
+            lastReversalReceipt = receipt
+            if let index = sessionHistory.firstIndex(where: { $0.lancamentoId == receipt.compraId }) {
+                sessionHistory[index].estornada = true
+            }
+        } catch {
+            if ErrorMessageMapper.isSessionExpired(error) { handleExpired(); return }
+            if case APIError.conflict = error,
+               let index = sessionHistory.firstIndex(where: { $0.lancamentoId == purchaseId }) {
+                sessionHistory[index].estornada = true
+            }
+            reversalError = ErrorMessageMapper.message(for: error, context: .reversal)
+        }
+    }
+}

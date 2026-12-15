@@ -1,0 +1,101 @@
+import Foundation
+import Observation
+import BeneficiosCore
+
+@MainActor
+@Observable
+final class CollaboratorViewModel {
+    private let api: any BeneficiosAPI
+    private let onSessionExpired: () -> Void
+    private let pageSize: Int
+
+    private(set) var balances: [WalletBalance] = []
+    private(set) var isLoadingBalances: Bool = false
+    private(set) var balancesError: String?
+
+    private(set) var entries: [StatementEntry] = []
+    private(set) var isLoadingStatement: Bool = false
+    private(set) var isLoadingMore: Bool = false
+    private(set) var statementError: String?
+    private(set) var loadMoreError: String?
+    private(set) var currentPage: Int = 0
+    private(set) var totalPages: Int = 0
+
+    private(set) var copiedWalletId: UUID?
+
+    init(
+        api: any BeneficiosAPI,
+        pageSize: Int = 20,
+        onSessionExpired: @escaping () -> Void
+    ) {
+        self.api = api
+        self.pageSize = pageSize
+        self.onSessionExpired = onSessionExpired
+    }
+
+    var hasMorePages: Bool {
+        currentPage + 1 < totalPages
+    }
+
+    func loadInitial() async {
+        async let b: Void = loadBalances()
+        async let s: Void = loadStatementFirstPage()
+        _ = await (b, s)
+    }
+
+    func loadBalances() async {
+        isLoadingBalances = true
+        balancesError = nil
+        defer { isLoadingBalances = false }
+
+        do {
+            balances = try await api.balances()
+        } catch {
+            if ErrorMessageMapper.isSessionExpired(error) { onSessionExpired(); return }
+            balancesError = ErrorMessageMapper.message(for: error)
+        }
+    }
+
+    func loadStatementFirstPage() async {
+        isLoadingStatement = true
+        statementError = nil
+        loadMoreError = nil
+        defer { isLoadingStatement = false }
+
+        do {
+            let page = try await api.statement(page: 0, size: pageSize)
+            entries = page.content
+            currentPage = page.number
+            totalPages = page.totalPages
+        } catch {
+            if ErrorMessageMapper.isSessionExpired(error) { onSessionExpired(); return }
+            statementError = ErrorMessageMapper.message(for: error)
+        }
+    }
+
+    func loadNextPage() async {
+        guard hasMorePages, !isLoadingMore, !isLoadingStatement else { return }
+
+        isLoadingMore = true
+        loadMoreError = nil
+        defer { isLoadingMore = false }
+
+        let nextPage = currentPage + 1
+        do {
+            let page = try await api.statement(page: nextPage, size: pageSize)
+            // A9: paginação por offset; deduplica por id ao anexar.
+            let known = Set(entries.map(\.id))
+            entries.append(contentsOf: page.content.filter { !known.contains($0.id) })
+            currentPage = page.number
+            totalPages = page.totalPages
+        } catch {
+            if ErrorMessageMapper.isSessionExpired(error) { onSessionExpired(); return }
+            loadMoreError = ErrorMessageMapper.message(for: error)
+        }
+    }
+
+    func copyWalletId(_ id: UUID) {
+        ClipboardHelper.copy(id.lowercasedString)
+        copiedWalletId = id
+    }
+}
