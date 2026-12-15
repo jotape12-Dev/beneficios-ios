@@ -35,9 +35,13 @@ public final class URLSessionDiagnosisAPI: DiagnosisAPI, @unchecked Sendable {
     }
 
     public func candidateAttempts(_ query: AttemptQuery) async throws -> DiagnosisAttemptsPage {
-        let (data, status) = try await send(try makeRequest("GET", "v1/attempts", query: query.queryItems))
+        try await get("v1/attempts", query: query.queryItems)
+    }
+
+    func get<T: Decodable>(_ path: String, query: [URLQueryItem]) async throws -> T {
+        let (data, status) = try await send(try makeRequest("GET", path, query: query))
         guard status == 200 else { throw Self.map(status: status, data: data) }
-        return try Self.decode(DiagnosisAttemptsPage.self, data)
+        return try Self.decode(T.self, data)
     }
 
     public func diagnoseStream(_ request: DiagnosisRequest) -> AsyncThrowingStream<DiagnosisStreamEvent, Error> {
@@ -147,7 +151,8 @@ public final class URLSessionDiagnosisAPI: DiagnosisAPI, @unchecked Sendable {
     }
 
     static func map(status: Int, data: Data) -> Error {
-        let body = try? JSONDecoder().decode(DiagnosisErrorBody.self, from: data)
+        struct LooseError: Decodable { let requestId: String?; let message: String? }
+        let body = try? JSONDecoder().decode(LooseError.self, from: data)
         let id = body?.requestId
         switch status {
         case 401: return APIError.sessionExpired
@@ -244,8 +249,8 @@ public struct DiagnosisRunner: Sendable {
 
 /// Aplica a política de sessão (refresh + uma repetição após 401) ao diagnóstico.
 public final class AuthenticatedDiagnosisAPI: DiagnosisAPI, @unchecked Sendable {
-    private let base: any DiagnosisAPI
-    private let sessions: SessionManager
+    let base: any DiagnosisAPI
+    let sessions: SessionManager
 
     public init(base: any DiagnosisAPI, sessions: SessionManager) {
         self.base = base

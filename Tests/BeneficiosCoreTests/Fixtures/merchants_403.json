@@ -1,0 +1,20 @@
+{
+  "_meta": {
+    "endpoint": "GET /v1/merchants/nearby",
+    "status": 403,
+    "contentType": "application/json",
+    "stackSha": "406d411",
+    "javaSha": "f73fd24",
+    "query": {
+      "category": "REFEICAO",
+      "lat": "-23.55",
+      "lon": "-46.64",
+      "radiusM": "2000"
+    },
+    "notes": "Perfil RH."
+  },
+  "body": {
+    "code": 403,
+    "message": "Perfil sem permissão."
+  }
+}

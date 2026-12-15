@@ -1,0 +1,17 @@
+{
+  "_meta": {
+    "endpoint": "GET /v1/merchants/nearby",
+    "status": 422,
+    "contentType": "application/json",
+    "stackSha": "406d411",
+    "javaSha": "f73fd24",
+    "query": {
+      "category": "REFEICAO"
+    },
+    "notes": "Sem posição nem bairro."
+  },
+  "body": {
+    "code": 422,
+    "message": "Entrada inválida."
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "_meta": {
+    "endpoint": "GET /v1/merchants/nearby",
+    "status": 200,
+    "contentType": "application/json",
+    "stackSha": "406d411",
+    "javaSha": "f73fd24",
+    "query": {
+      "category": "REFEICAO",
+      "neighborhood": "Bairro Aurora"
+    },
+    "notes": "Alternativa por bairro, sem localização."
+  },
+  "body": {
+    "items": [
+      {
+        "merchantId": "42268aa9-8c84-4494-90ee-75afd7bc0936",
+        "name": "Cantina Aurora Norte",
+        "category": "REFEICAO",
+        "neighborhood": "Bairro Aurora",
+        "approximateDistanceM": null,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": "2026-12-13"
+      },
+      {
+        "merchantId": "195637aa-e80c-420a-b249-5570768dae4d",
+        "name": "Espaço do Parque 19",
+        "category": "REFEICAO",
+        "neighborhood": "Bairro Aurora",
+        "approximateDistanceM": null,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "6bff7099-cc66-4d8b-96d2-8285e27bb5f3",
+        "name": "Mesa Sul 07",
+        "category": "REFEICAO",
+        "neighborhood": "Bairro Aurora",
+        "approximateDistanceM": null,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "5811df4b-ea3a-4d2a-aadb-86528963dfb8",
+        "name": "Refeitório Jardim 25",
+        "category": "REFEICAO",
+        "neighborhood": "Bairro Aurora",
+        "approximateDistanceM": null,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "5babaf99-4843-4f7f-b0b6-69242c9dce5d",
+        "name": "Restaurante Oeste 13",
+        "category": "REFEICAO",
+        "neighborhood": "Bairro Aurora",
+        "approximateDistanceM": null,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "8871edcf-545b-4677-a2d7-5354864a6406",
+        "name": "Cantina Aurora Sul",
+        "category": "REFEICAO",
+        "neighborhood": "Bairro Aurora",
+        "approximateDistanceM": null,
+        "status": "UNDER_VERIFICATION",
+        "statusLabel": "informação em verificação",
+        "dataAsOf": "2026-12-13"
+      }
+    ],
+    "notice": "Não há informação de preço nem de horário confirmado. A lista não garante aceitação futura. Distâncias são aproximadas."
+  }
+}

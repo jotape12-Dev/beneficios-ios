@@ -1,0 +1,18 @@
+{
+  "_meta": {
+    "endpoint": "GET /v1/merchants/nearby",
+    "status": 200,
+    "contentType": "application/json",
+    "stackSha": "406d411",
+    "javaSha": "f73fd24",
+    "query": {
+      "category": "REFEICAO",
+      "neighborhood": "Bairro Inexistente"
+    },
+    "notes": "Nenhum resultado."
+  },
+  "body": {
+    "items": [],
+    "notice": "Não há informação de preço nem de horário confirmado. A lista não garante aceitação futura. Distâncias são aproximadas."
+  }
+}
