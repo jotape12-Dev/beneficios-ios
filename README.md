@@ -8,7 +8,7 @@ App iOS de **estudo** (SwiftUI, iOS 17+) que consome a API de benefícios corpor
 
 | É | Não é |
 |---|---|
-| Projeto de estudo de cliente iOS contra uma API local | App publicado, em produção ou em loja |
+| Projeto de estudo de cliente iOS contra uma API local ou de demonstração | App publicado, em produção ou em loja |
 | Módulo `BeneficiosCore` testado sem backend (URLProtocol falso + fixtures reais) | Garantia de comportamento do backend: a verificação contra o backend real é uma suíte separada |
 | Compra com `Idempotency-Key` reutilizada em reenvios incertos | Prova de "exatamente uma vez" fim a fim |
 
@@ -46,6 +46,18 @@ Decisões relevantes:
 
 O `carteiraId` não é pesquisável: o colaborador o vê na própria tela e o estabelecimento/RH o **colam** (UUID validado). Sem QR.
 
+## Demonstração pública da API
+
+O dono mantém uma API de demonstração em **https://beneficios-api-production.up.railway.app** (Swagger: `/swagger-ui/index.html`; repositório da API: https://github.com/jotape12-Dev/beneficios-api). **Aviso:** demonstração de estudo com dados fictícios, **não é produção**; usuários e a senha `password` são públicos e qualquer pessoa pode creditar, comprar e estornar, então os saldos podem estar alterados; sem garantia de disponibilidade nem de preservação dos dados; sem SLA.
+
+Como apontar o app para ela (verificado em `Config/*.xcconfig`, `project.yml`, `Info-*.plist` e `APIConfiguration`): a URL vem do build setting `API_BASE_URL`, definido em `Config/Debug.xcconfig` e `Config/Release.xcconfig` e repassado ao Info.plist. Edite a linha correspondente, mantendo o truque `$(SLASH)` (definido como `SLASH = /` no topo de cada xcconfig; um `//` literal é lido como comentário no xcconfig):
+
+```
+API_BASE_URL = https:$(SLASH)$(SLASH)beneficios-api-production.up.railway.app
+```
+
+Depois rode `xcodegen generate` e compile. Confirmado: com essa linha, `xcodebuild -showBuildSettings` resolve `API_BASE_URL = https://beneficios-api-production.up.railway.app` em Debug e em Release, e `scripts/check-ats.sh` continua passando. É https, então não precisa de exceção ATS; `APIConfiguration` aceita https em Debug e em Release. **Não verificado:** login/uso real do app contra essa URL por mim. O padrão do repositório continua `http://localhost:8080` em Debug e o domínio `.invalid` em Release; não commite a troca sem decisão do dono.
+
 ## Como rodar os testes
 
 ```bash
@@ -75,7 +87,7 @@ GitHub Actions, runner `macos-26`, Xcode 26.6, XcodeGen 2.49.1 (zip verificado p
 - Sem QR/scanner; sem teste em dispositivo real; sem auditoria completa de VoiceOver (só rótulos básicos).
 - Os testes unitários provam o cliente contra respostas gravadas, não contra o backend vivo.
 - O iOS pode oferecer salvar a senha do login (comportamento padrão do sistema; o app não a guarda). Reinstalar o app não apaga o Keychain: o token é restaurado até expirar.
-- O backend não está em produção; não há afirmação de números de concorrência além do README da API.
+- O backend, inclusive a instância pública de demonstração, não é produção; não há afirmação de números de concorrência além do README da API.
 
 ## Prints
 
