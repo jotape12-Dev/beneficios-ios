@@ -15,10 +15,10 @@ final class RootViewModel {
     private(set) var hr: HRViewModel?
     private var builtFor: UUID?
 
-    init(api: any BeneficiosAPI, sessionStore: any SessionStore, now: @escaping () -> Date = Date.init) {
+    init(api: any BeneficiosAPI, sessionStore: any SessionStore, now: @escaping () -> Date = Date.init, defaults: UserDefaults = .standard) {
         self.api = api
         self.sessionStore = sessionStore
-        self.app = AppViewModel(sessionStore: sessionStore, nowProvider: now)
+        self.app = AppViewModel(sessionStore: sessionStore, nowProvider: now, defaults: defaults)
         self.login = LoginViewModel(api: api, sessionStore: sessionStore) { [weak self] session in
             self?.app.didLogin(session: session)
             self?.buildRoleModels()

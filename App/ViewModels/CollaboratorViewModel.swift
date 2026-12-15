@@ -10,12 +10,14 @@ final class CollaboratorViewModel {
     private let pageSize: Int
 
     private(set) var balances: [WalletBalance] = []
-    private(set) var isLoadingBalances: Bool = false
+    var isLoadingBalances: Bool { balanceLoads > 0 }
     private(set) var balancesError: String?
 
     private(set) var entries: [StatementEntry] = []
     private var firstPageLoads = 0
     private var statementGeneration = 0
+    private var balancesGeneration = 0
+    private var balanceLoads = 0
     var isLoadingStatement: Bool { firstPageLoads > 0 }
     private(set) var isLoadingMore: Bool = false
     private(set) var statementError: String?
@@ -46,14 +48,19 @@ final class CollaboratorViewModel {
     }
 
     func loadBalances() async {
-        isLoadingBalances = true
+        balanceLoads += 1
+        balancesGeneration += 1
+        let generation = balancesGeneration
         balancesError = nil
-        defer { isLoadingBalances = false }
+        defer { balanceLoads -= 1 }
 
         do {
-            balances = try await api.balances()
+            let result = try await api.balances()
+            guard generation == balancesGeneration else { return }   // chamada mais nova venceu
+            balances = result
         } catch {
             if ErrorMessageMapper.isSessionExpired(error) { onSessionExpired(); return }
+            guard generation == balancesGeneration else { return }   // V3: erro antigo não sobrescreve dado novo
             balancesError = ErrorMessageMapper.message(for: error)
         }
     }

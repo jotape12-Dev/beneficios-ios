@@ -16,30 +16,40 @@ struct MerchantView: View {
                     .autocorrectionDisabled()
                     .font(.body.monospaced())
                     .accessibilityLabel("Identificador da carteira")
+                    .accessibilityIdentifier("merchant.walletId")
                 if let help = model.walletIdHelp {
                     Text(help).font(.footnote).foregroundStyle(.orange)
+                        .accessibilityIdentifier("merchant.walletHelp")
                 }
                 TextField("Valor (ex.: 25,50)", text: $model.amountInput)
                     .keyboardType(.decimalPad)
                     .accessibilityLabel("Valor em reais")
+                    .accessibilityIdentifier("merchant.amount")
                 if let help = model.amountHelp {
                     Text(help).font(.footnote).foregroundStyle(.orange)
+                        .accessibilityIdentifier("merchant.amountHelp")
                 }
                 Button {
+                    dismissKeyboard()
                     Task { await model.submitPurchase() }
                 } label: {
                     if model.isSubmittingPurchase { ProgressView().accessibilityLabel("Enviando compra") }
                     else { Text(model.canRetrySameKey ? "Tentar novamente" : "Cobrar") }
                 }
                 .disabled(!model.canSubmitPurchase)
+                .accessibilityIdentifier("merchant.submit")
             }
             if let error = model.purchaseError {
                 Section { ErrorBanner(message: error) }
             }
             if let receipt = model.lastPurchaseReceipt {
                 Section("Compra registrada") {
-                    Text("Lançamento \(receipt.lancamentoId)")
-                    Text(Money.format(cents: receipt.valorCentavos))
+                    VStack(alignment: .leading) {
+                        Text("Lançamento \(receipt.lancamentoId)")
+                        Text(Money.format(cents: receipt.valorCentavos))
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("merchant.receipt")
                 }
             }
             Section("Compras desta sessão") {
@@ -63,6 +73,7 @@ struct MerchantView: View {
                             .buttonStyle(.bordered)
                             .disabled(model.reversingPurchaseId != nil || model.isReversingManual)
                             .accessibilityLabel("Estornar compra \(item.lancamentoId)")
+                            .accessibilityIdentifier("merchant.history.reverse.\(item.lancamentoId)")
                         }
                     }
                 }
@@ -71,10 +82,13 @@ struct MerchantView: View {
                 TextField("ID da compra", text: $model.manualReversalIdInput)
                     .keyboardType(.numberPad)
                     .accessibilityLabel("Identificador da compra")
-                Button("Estornar") {
+                    .accessibilityIdentifier("merchant.manual.id")
+                Button("Estornar por ID") {
+                    dismissKeyboard()
                     reversalTarget = model.parsedManualReversalId ?? 0; reversalIsManual = true; showReversalAlert = true
                 }
                     .disabled(model.parsedManualReversalId == nil || model.isReversingManual || model.reversingPurchaseId != nil)
+                    .accessibilityIdentifier("merchant.manual.submit")
             }
             if let error = model.reversalError {
                 Section { ErrorBanner(message: error) }

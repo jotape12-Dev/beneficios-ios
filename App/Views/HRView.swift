@@ -12,30 +12,40 @@ struct HRView: View {
                     .autocorrectionDisabled()
                     .font(.body.monospaced())
                     .accessibilityLabel("Identificador da carteira")
+                    .accessibilityIdentifier("hr.walletId")
                 if let help = model.walletIdHelp {
                     Text(help).font(.footnote).foregroundStyle(.orange)
+                        .accessibilityIdentifier("hr.walletHelp")
                 }
                 TextField("Valor (ex.: 500,00)", text: $model.amountInput)
                     .keyboardType(.decimalPad)
                     .accessibilityLabel("Valor em reais")
+                    .accessibilityIdentifier("hr.amount")
                 if let help = model.amountHelp {
                     Text(help).font(.footnote).foregroundStyle(.orange)
+                        .accessibilityIdentifier("hr.amountHelp")
                 }
                 Button {
+                    dismissKeyboard()
                     Task { await model.submitCredit() }
                 } label: {
                     if model.isSubmitting { ProgressView().accessibilityLabel("Creditando") } else { Text("Creditar") }
                 }
                 .disabled(!model.canSubmit)
+                .accessibilityIdentifier("hr.submit")
             }
             if let error = model.errorMessage {
                 Section { ErrorBanner(message: error) }
             }
             if let receipt = model.lastReceipt {
                 Section("Crédito realizado") {
-                    Text("Lançamento \(receipt.lancamentoId)")
-                    Text(Money.format(cents: receipt.valorCentavos))
-                    Text(receipt.carteiraId.lowercasedString).font(.caption.monospaced())
+                    VStack(alignment: .leading) {
+                        Text("Lançamento \(receipt.lancamentoId)")
+                        Text(Money.format(cents: receipt.valorCentavos))
+                        Text(receipt.carteiraId.lowercasedString).font(.caption.monospaced())
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("hr.receipt")
                 }
             }
         }

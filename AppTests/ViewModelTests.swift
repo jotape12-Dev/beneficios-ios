@@ -525,11 +525,11 @@ final class ReviewFixesTests: XCTestCase {
     // (a) clear() que não apaga: o estado em memória é zerado de qualquer forma
     func testLogoutAnd401ZeroMemoryEvenIfStoreClearFails() {
         let store = StubbornStore(Fx.session())
-        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now })
+        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now }, defaults: freshDefaults())
         XCTAssertNotNil(vm.session)
         vm.logout()
         XCTAssertNil(vm.session)
-        let vm2 = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now })
+        let vm2 = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now }, defaults: freshDefaults())
         vm2.handleSessionExpired()
         XCTAssertNil(vm2.session)
     }
@@ -664,6 +664,11 @@ private final class HookAPI: BeneficiosAPI, @unchecked Sendable {
     func reverse(compraId: Int64) async throws -> ReversalReceipt { tick(); return try await onReverse!() }
 }
 
+func freshDefaults() -> UserDefaults {
+    let d = UserDefaults(suiteName: "tests.\(UUID().uuidString)")!
+    return d
+}
+
 @MainActor
 final class StaleSessionIntegrationTests: XCTestCase {
     private func sess(_ token: String, _ perfil: Perfil, user: UUID = Fx.userId) -> Session {
@@ -716,19 +721,64 @@ final class StaleSessionIntegrationTests: XCTestCase {
 
     // V2
     func testClearFailureShowsWarningOnLogoutAnd401AndExpiry() {
-        let vm = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now })
+        let warning = "Não foi possível apagar a sessão deste aparelho. Você foi desconectado; o acesso será removido assim que possível."
+        XCTAssertEqual(AppViewModel.clearFailedNotice, warning)
+        let vm = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now }, defaults: freshDefaults())
         vm.logout()
-        XCTAssertEqual(vm.sessionNotice, AppViewModel.clearFailedNotice)
-        XCTAssertEqual(AppViewModel.clearFailedNotice, "Não foi possível apagar a sessão deste aparelho. Feche o app e entre de novo.")
-        let vm2 = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now })
+        XCTAssertEqual(vm.sessionNotice, warning)
+        let vm2 = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now }, defaults: freshDefaults())
         vm2.handleSessionExpired()
-        XCTAssertEqual(vm2.sessionNotice, AppViewModel.clearFailedNotice)
-        let vm3 = AppViewModel(sessionStore: StubbornStore(Fx.session(expiresIn: 5)), nowProvider: { Fx.now })
+        XCTAssertEqual(vm2.sessionNotice, warning)
+        let vm3 = AppViewModel(sessionStore: StubbornStore(Fx.session(expiresIn: 5)), nowProvider: { Fx.now }, defaults: freshDefaults())
         XCTAssertNil(vm3.session)
-        XCTAssertEqual(vm3.sessionNotice, AppViewModel.clearFailedNotice)
-        let ok = AppViewModel(sessionStore: InMemorySessionStore(initialSession: Fx.session()), nowProvider: { Fx.now })
+        XCTAssertEqual(vm3.sessionNotice, warning)
+        let ok = AppViewModel(sessionStore: InMemorySessionStore(initialSession: Fx.session()), nowProvider: { Fx.now }, defaults: freshDefaults())
         ok.logout()
         XCTAssertNil(ok.sessionNotice)
+    }
+
+    // V2: marca persistente purgePending
+    func testPurgePendingMarkWrittenWhenClearFails() {
+        let d = freshDefaults()
+        let vm = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now }, defaults: d)
+        XCTAssertFalse(vm.purgePending)
+        vm.logout()
+        XCTAssertTrue(vm.purgePending)
+        XCTAssertTrue(d.bool(forKey: AppViewModel.purgePendingKey))
+    }
+
+    func testColdStartWithPurgePendingDoesNotRestoreValidToken() {
+        let d = freshDefaults()
+        d.set(true, forKey: AppViewModel.purgePendingKey)
+        let store = StubbornStore(Fx.session())          // token ainda válido no Keychain
+        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now }, defaults: d)
+        XCTAssertNil(vm.session)
+        XCTAssertTrue(vm.purgePending)                   // marca mantida
+        XCTAssertEqual(vm.sessionNotice, AppViewModel.clearFailedNotice)
+    }
+
+    func testColdStartPurgesAndReturnsToNormalFlowWhenClearSucceeds() {
+        let d = freshDefaults()
+        d.set(true, forKey: AppViewModel.purgePendingKey)
+        let store = InMemorySessionStore(initialSession: Fx.session())
+        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now }, defaults: d)
+        XCTAssertNil(vm.session)
+        XCTAssertNil(store.load())
+        XCTAssertFalse(vm.purgePending)
+        // fluxo normal: novo login restaura em reabertura
+        vm.didLogin(session: Fx.session())
+        try? store.save(Fx.session())
+        let vm2 = AppViewModel(sessionStore: store, nowProvider: { Fx.now }, defaults: d)
+        XCTAssertNotNil(vm2.session)
+    }
+
+    func testNewLoginClearsPurgeMark() {
+        let d = freshDefaults()
+        let vm = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now }, defaults: d)
+        vm.logout()
+        XCTAssertTrue(vm.purgePending)
+        vm.didLogin(session: Fx.session())
+        XCTAssertFalse(vm.purgePending)
     }
 
     func testClearRetriesOnce() {
@@ -739,7 +789,7 @@ final class StaleSessionIntegrationTests: XCTestCase {
             func clear() -> Bool { calls += 1; return calls >= 2 }
         }
         let store = Flaky()
-        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now })
+        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now }, defaults: freshDefaults())
         vm.logout()
         XCTAssertEqual(store.calls, 2)
         XCTAssertNil(vm.sessionNotice)
@@ -793,5 +843,44 @@ final class StaleSessionIntegrationTests: XCTestCase {
         let m = MerchantViewModel(api: MockBeneficiosAPI(), onSessionExpired: {})
         m.walletIdInput = "x"
         XCTAssertNotNil(m.walletIdHelp)
+    }
+
+    // V3: loadBalances com guarda de geração
+    func testStaleBalancesErrorDoesNotOverwriteNewData() async {
+        let api = HookAPI()
+        let (g1, r1) = AsyncStream<Void>.makeStream()
+        let calls = NSLock(); nonisolated(unsafe) var n = 0
+        let fresh = WalletBalance(carteiraId: Fx.walletA, categoria: "REFEICAO", saldoCentavos: 100)
+        api.onBalances = {
+            let me: Int = calls.withLock { n += 1; return n }
+            if me == 1 { for await _ in g1 { break }; throw APIError.network }
+            return [fresh]
+        }
+        let vm = CollaboratorViewModel(api: api, onSessionExpired: { XCTFail() })
+        let old = Task { await vm.loadBalances() }
+        while api.started < 1 { await Task.yield() }
+        await vm.loadBalances()                 // mais nova, termina antes
+        XCTAssertEqual(vm.balances, [fresh])
+        XCTAssertTrue(vm.isLoadingBalances)     // a antiga ainda está em voo
+        r1.yield(()); await old.value
+        XCTAssertNil(vm.balancesError)
+        XCTAssertEqual(vm.balances, [fresh])
+        XCTAssertFalse(vm.isLoadingBalances)
+    }
+
+    // V5
+    func testWalletIdHelpWithSpacesAndUppercase() {
+        let hr = HRViewModel(api: MockBeneficiosAPI(), onSessionExpired: {})
+        hr.walletIdInput = "  " + Fx.walletA.uuidString.uppercased() + "  "
+        XCTAssertNil(hr.walletIdHelp)
+        XCTAssertEqual(hr.parsedWalletId, Fx.walletA)
+        hr.walletIdInput = "   "
+        XCTAssertNil(hr.walletIdHelp)
+        hr.walletIdInput = " " + Fx.walletA.uuidString + "x "
+        XCTAssertNotNil(hr.walletIdHelp)
+        let m = MerchantViewModel(api: MockBeneficiosAPI(), onSessionExpired: {})
+        m.walletIdInput = "\t" + Fx.walletB.uuidString + " "
+        XCTAssertNil(m.walletIdHelp)
+        XCTAssertEqual(m.parsedWalletId, Fx.walletB)
     }
 }

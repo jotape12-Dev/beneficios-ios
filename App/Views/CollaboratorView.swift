@@ -19,6 +19,7 @@ struct CollaboratorView: View {
                 ForEach(model.balances) { wallet in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(CategoryLabel.text(for: wallet.categoria)).font(.headline)
+                            .accessibilityIdentifier("collaborator.wallet.\(wallet.categoria)")
                         Text(Money.format(cents: wallet.saldoCentavos)).font(.title2.bold())
                             .accessibilityLabel("Saldo \(Money.format(cents: wallet.saldoCentavos))")
                         HStack {
@@ -33,6 +34,7 @@ struct CollaboratorView: View {
                             }
                             .buttonStyle(.borderless)
                             .accessibilityLabel("Copiar identificador da carteira \(CategoryLabel.text(for: wallet.categoria))")
+                            .accessibilityIdentifier("collaborator.copy.\(wallet.categoria)")
                         }
                     }
                 }
@@ -62,6 +64,7 @@ struct CollaboratorView: View {
                         if model.isLoadingMore { ProgressView().accessibilityLabel("Carregando mais") } else { Text("Carregar mais") }
                     }
                     .disabled(model.isLoadingMore)
+                    .accessibilityIdentifier("collaborator.loadMore")
                 }
             }
         }

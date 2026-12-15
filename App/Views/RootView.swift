@@ -14,6 +14,7 @@ struct RootView: View {
                             ToolbarItem(placement: .topBarTrailing) {
                                 Button("Sair") { root.logout() }
                                     .accessibilityLabel("Sair da conta")
+                                    .accessibilityIdentifier("root.logout")
                             }
                         }
                 }
@@ -43,6 +44,11 @@ struct RootView: View {
     }
 }
 
+/// Fecha o teclado/foco (usado ao submeter para o recibo e o histórico ficarem visíveis).
+@MainActor func dismissKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+}
+
 struct ConfigErrorView: View {
     let error: APIConfigurationError
 
@@ -61,12 +67,15 @@ struct ErrorBanner: View {
     let message: String
     var retryTitle: String?
     var retry: (() -> Void)?
+    /// Identificador específico da tela (ex.: "login.error"); o texto também leva "errorBanner.message".
+    var identifier: String = "errorBanner.message"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(message, systemImage: "exclamationmark.triangle")
                 .foregroundStyle(.red)
                 .accessibilityLabel("Erro: \(message)")
+                .accessibilityIdentifier(identifier)
             if let retryTitle, let retry {
                 Button(retryTitle, action: retry).buttonStyle(.bordered)
             }
