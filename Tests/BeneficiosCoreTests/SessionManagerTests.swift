@@ -1,0 +1,176 @@
+import XCTest
+@testable import BeneficiosCore
+
+final class SessionManagerTests: XCTestCase {
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    let user = TestSupport.uid
+
+    func session(_ access: String, refresh: String? = "rt-1", expiresIn: TimeInterval = 600,
+                 refreshIn: TimeInterval = 86_400, user: UUID? = nil) -> Session {
+        Session(accessToken: access, expiresAt: t0.addingTimeInterval(expiresIn), perfil: .colaborador,
+                userId: user ?? self.user, refreshToken: refresh, refreshExpiresAt: refresh == nil ? nil : t0.addingTimeInterval(refreshIn))
+    }
+
+    func manager(_ initial: Session?, api: MockBeneficiosAPI, store: InMemorySessionStore? = nil) -> (SessionManager, InMemorySessionStore) {
+        let s = store ?? InMemorySessionStore(initialSession: initial)
+        let t0 = self.t0
+        return (SessionManager(store: s, now: { t0 }, refresher: { try await api.refresh(refreshToken: $0) }), s)
+    }
+
+    func testValidSessionDoesNotRefresh() async throws {
+        let api = MockBeneficiosAPI()
+        let (m, _) = manager(session("a1"), api: api)
+        let s = try await m.validSession()
+        XCTAssertEqual(s.accessToken, "a1")
+        XCTAssertTrue(api.recordedRefreshTokens.isEmpty)
+    }
+
+    func testPreemptiveRefreshInsideMarginPersists() async throws {
+        let api = MockBeneficiosAPI()
+        api.enqueueRefresh(.success(session("a2", refresh: "rt-2", expiresIn: 900)))
+        let (m, store) = manager(session("a1", expiresIn: 10), api: api)
+        let s = try await m.validSession()
+        XCTAssertEqual(s.accessToken, "a2")
+        XCTAssertEqual(api.recordedRefreshTokens, ["rt-1"])
+        XCTAssertEqual(store.load()?.refreshToken, "rt-2", "refresh rotacionado salvo no store")
+        XCTAssertEqual(m.accessToken, "a2")
+    }
+
+    func testConcurrentRefreshIsSingleFlight() async throws {
+        let api = MockBeneficiosAPI()
+        api.enqueueRefresh(.success(session("a2", refresh: "rt-2", expiresIn: 900)))
+        api.setRefreshGate { try? await Task.sleep(nanoseconds: 50_000_000) }
+        let (m, _) = manager(session("a1", expiresIn: 10), api: api)
+        let tokens = try await withThrowingTaskGroup(of: String.self) { group in
+            for _ in 0..<8 { group.addTask { try await m.validSession().accessToken } }
+            return try await group.reduce(into: [String]()) { $0.append($1) }
+        }
+        XCTAssertEqual(Set(tokens), ["a2"])
+        XCTAssertEqual(api.recordedRefreshTokens, ["rt-1"], "refresh rotativo: reapresentar revogaria a família")
+    }
+
+    func testPerformRetriesOnceAfterSessionExpired() async throws {
+        let api = MockBeneficiosAPI()
+        api.enqueueRefresh(.success(session("a2", refresh: "rt-2")))
+        api.enqueueBalances(.failure(APIError.sessionExpired))
+        api.enqueueBalances(.success([]))
+        let (m, _) = manager(session("a1"), api: api)
+        let result = try await m.perform { try await api.balances() }
+        XCTAssertEqual(result, [])
+        XCTAssertEqual(api.balancesCallCount, 2)
+        XCTAssertEqual(api.recordedRefreshTokens, ["rt-1"])
+    }
+
+    func testPerformDoesNotLoopWhenRetryAlsoExpires() async throws {
+        let api = MockBeneficiosAPI()
+        api.enqueueRefresh(.success(session("a2", refresh: "rt-2")))
+        api.enqueueBalances(.failure(APIError.sessionExpired))
+        api.enqueueBalances(.failure(APIError.sessionExpired))
+        let (m, _) = manager(session("a1"), api: api)
+        do { _ = try await m.perform { try await api.balances() }; XCTFail("deveria falhar") }
+        catch { XCTAssertEqual(error as? APIError, .sessionExpired) }
+        XCTAssertEqual(api.balancesCallCount, 2, "uma única repetição")
+        XCTAssertEqual(api.recordedRefreshTokens.count, 1)
+    }
+
+    func testOtpCodeInvalidNeverTriggersRefresh() async throws {
+        let api = MockBeneficiosAPI()
+        api.enqueueConfirm(.failure(APIError.confirmationCodeInvalid))
+        let (m, _) = manager(session("a1"), api: api)
+        do { _ = try await m.perform { try await api.confirmPurchase(pendingId: UUID(), code: "000000") }; XCTFail() }
+        catch { XCTAssertEqual(error as? APIError, .confirmationCodeInvalid) }
+        XCTAssertTrue(api.recordedRefreshTokens.isEmpty)
+        XCTAssertNotNil(m.currentSession, "OTP errado não encerra sessão")
+    }
+
+    func testRefreshRejectedEndsSessionAndClearsStore() async throws {
+        let api = MockBeneficiosAPI()
+        api.enqueueRefresh(.failure(APIError.sessionExpired))
+        let (m, store) = manager(session("a1", expiresIn: 10), api: api)
+        let ended = expectation(description: "onSessionEnded")
+        m.onSessionEnded { ended.fulfill() }
+        do { _ = try await m.validSession(); XCTFail() } catch { XCTAssertEqual(error as? APIError, .sessionExpired) }
+        await fulfillment(of: [ended], timeout: 1)
+        XCTAssertNil(m.currentSession)
+        XCTAssertNil(store.load())
+    }
+
+    func testNetworkFailureDuringRefreshKeepsSession() async throws {
+        let api = MockBeneficiosAPI()
+        api.enqueueRefresh(.failure(APIError.network))
+        api.enqueueRefresh(.success(session("a2", refresh: "rt-2", expiresIn: 900)))
+        let (m, store) = manager(session("a1", expiresIn: 10), api: api)
+        do { _ = try await m.validSession(); XCTFail() } catch { XCTAssertEqual(error as? APIError, .network) }
+        XCTAssertEqual(store.load()?.accessToken, "a1", "refresh pode seguir válido")
+        let s = try await m.validSession()
+        XCTAssertEqual(s.accessToken, "a2", "falha anterior não fica presa na tarefa compartilhada")
+    }
+
+    func testStaleTokenUsesAlreadyRenewedSession() async throws {
+        let api = MockBeneficiosAPI()
+        api.enqueueRefresh(.success(session("a2", refresh: "rt-2")))
+        let (m, _) = manager(session("a1"), api: api)
+        _ = try await m.refresh(replacing: "a1")
+        let again = try await m.refresh(replacing: "a1")
+        XCTAssertEqual(again.accessToken, "a2")
+        XCTAssertEqual(api.recordedRefreshTokens, ["rt-1"])
+    }
+
+    func testNoRefreshTokenOrExpiredRefreshRequiresLogin() async throws {
+        for initial in [session("a1", refresh: nil, expiresIn: 10), session("a1", expiresIn: 10, refreshIn: 5)] {
+            let api = MockBeneficiosAPI()
+            let (m, store) = manager(initial, api: api)
+            do { _ = try await m.validSession(); XCTFail() } catch { XCTAssertEqual(error as? APIError, .sessionExpired) }
+            XCTAssertTrue(api.recordedRefreshTokens.isEmpty)
+            XCTAssertNil(store.load())
+        }
+    }
+
+    func testEndDuringRefreshDiscardsLateResult() async throws {
+        let api = MockBeneficiosAPI()
+        api.enqueueRefresh(.success(session("a2", refresh: "rt-2", expiresIn: 900)))
+        let release = AsyncGate()
+        api.setRefreshGate { await release.wait() }
+        let (m, store) = manager(session("a1", expiresIn: 10), api: api)
+        let pending = Task { try await m.validSession() }
+        while api.recordedRefreshTokens.isEmpty { await Task.yield() }
+        m.end()
+        await release.open()
+        do { _ = try await pending.value; XCTFail() } catch { XCTAssertEqual(error as? APIError, .sessionExpired) }
+        XCTAssertNil(m.currentSession, "renovação tardia não reinstala sessão encerrada")
+        XCTAssertNil(store.load())
+    }
+
+    func testStartReplacesSessionAndPersists() throws {
+        let api = MockBeneficiosAPI()
+        let (m, store) = manager(nil, api: api)
+        XCTAssertNil(m.accessToken)
+        try m.start(session("b1", user: UUID()))
+        XCTAssertEqual(store.load()?.accessToken, "b1")
+        XCTAssertEqual(m.accessToken, "b1")
+    }
+
+    func testRefreshForDifferentUserIsRejected() async throws {
+        let api = MockBeneficiosAPI()
+        api.enqueueRefresh(.success(session("x", refresh: "rt-x", user: UUID())))
+        let (m, _) = manager(session("a1", expiresIn: 10), api: api)
+        do { _ = try await m.validSession(); XCTFail() } catch { XCTAssertEqual(error as? APIError, .sessionExpired) }
+        XCTAssertNil(m.currentSession)
+    }
+}
+
+actor AsyncGate {
+    private var isOpen = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        waiters.forEach { $0.resume() }
+        waiters.removeAll()
+    }
+}
