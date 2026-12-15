@@ -14,6 +14,7 @@ public final class URLSessionBeneficiosAPI: BeneficiosAPI {
     public static func makeSession() -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 30
+        configuration.timeoutIntervalForResource = 60
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.httpCookieStorage = nil
@@ -139,7 +140,7 @@ public final class URLSessionBeneficiosAPI: BeneficiosAPI {
         guard let problem = try? JSONDecoder().decode(ProblemDetail.self, from: data) else {
             return .server(status)
         }
-        let detail = sanitize(problem.detail ?? problem.title)
+        let detail = sanitize(problem.detail)
         switch status {
         case 400: return .validation(detail)
         case 404: return .notFound(detail)
