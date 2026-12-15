@@ -6,15 +6,26 @@ public enum APIConfigurationError: Error, Equatable, Sendable {
 }
 
 public enum APIConfiguration {
-    /// Lê `API_BASE_URL` do Info.plist. Em builds não-Debug exige `https`.
+    /// `true` quando este módulo é compilado com a flag DEBUG.
+    public static let isDebugBuild: Bool = {
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
+    }()
+
+    /// Lê `API_BASE_URL` do Info.plist. Fora de Debug exige `https`.
     public static func baseURL(infoDictionary: [String: Any]? = Bundle.main.infoDictionary) throws -> URL {
-        guard let raw = infoDictionary?["API_BASE_URL"] as? String,
-              let url = URL(string: raw), url.host != nil, let scheme = url.scheme?.lowercased(),
+        try validate(infoDictionary?["API_BASE_URL"] as? String, requireHTTPS: !isDebugBuild)
+    }
+
+    /// Função pura (testável): valida a URL e, se `requireHTTPS`, rejeita `http`.
+    public static func validate(_ raw: String?, requireHTTPS: Bool) throws -> URL {
+        guard let raw, let url = URL(string: raw), url.host != nil, let scheme = url.scheme?.lowercased(),
               scheme == "http" || scheme == "https"
         else { throw APIConfigurationError.missingOrInvalidURL }
-        #if !DEBUG
-        guard scheme == "https" else { throw APIConfigurationError.insecureURL }
-        #endif
+        if requireHTTPS && scheme != "https" { throw APIConfigurationError.insecureURL }
         return url
     }
 }

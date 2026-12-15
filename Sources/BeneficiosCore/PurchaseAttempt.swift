@@ -3,7 +3,14 @@ import Foundation
 public enum PurchaseAttemptError: Error, Equatable, Sendable {
     /// Já existe um envio em voo; o segundo `submit` é IGNORADO (nenhuma segunda requisição).
     case alreadyInFlight
+    /// `reset()` (logout/401) ocorreu durante o envio: o resultado deste envio antigo foi DESCARTADO
+    /// (não altera chave nem estado de um envio novo).
+    case superseded
 }
+
+// NO-OP PARA A UI: `.alreadyInFlight` e `.superseded` NÃO exibem mensagem de erro e NÃO chamam reset().
+// Observação honesta: no `.superseded` a compra pode ter sido efetivada no servidor; o app a descarta
+// porque a sessão foi encerrada (o histórico da sessão é perdido de qualquer forma).
 
 /// Gerencia a chave de idempotência (`Idempotency-Key`) de uma tentativa de compra.
 ///
@@ -12,8 +19,9 @@ public enum PurchaseAttemptError: Error, Equatable, Sendable {
 /// - Nova chave após: 2xx, mudança de carteira/valor, ou erro definitivo
 ///   (400/401/403/404/409/422) seguido de nova ação do usuário.
 /// - Reentrância: `submit` enquanto outro está em voo lança `.alreadyInFlight` sem chamar a API.
-/// - `reset()` (logout, 401) limpa a chave; o envio em voo não é cancelado, mas seu resultado
-///   não ressuscita nem apaga a chave de um envio posterior (controle por geração).
+/// - `reset()` (logout, 401) incrementa a geração, zera a chave e LIBERA `inFlight`: um novo `submit`
+///   pode começar na hora. O envio antigo não é cancelado, mas ao terminar (geração diferente) seu
+///   resultado/erro é descartado e o chamador antigo recebe `PurchaseAttemptError.superseded`.
 public final class PurchaseAttempt: @unchecked Sendable {
     private struct RequestKey: Equatable {
         let carteiraId: UUID
@@ -43,6 +51,7 @@ public final class PurchaseAttempt: @unchecked Sendable {
         lock.withLock {
             activeKey = nil
             activeRequest = nil
+            inFlight = false
             generation += 1
         }
     }
@@ -71,22 +80,27 @@ public final class PurchaseAttempt: @unchecked Sendable {
                 valorCentavos: valorCentavos,
                 idempotencyKey: key
             )
-            finish(generation: gen, reset: true)
+            if !finish(generation: gen, reset: true) { throw PurchaseAttemptError.superseded }
             return receipt
+        } catch let error as PurchaseAttemptError {
+            throw error
         } catch {
             let definitive = (error as? APIError).map(Self.isDefinitive) ?? false
-            finish(generation: gen, reset: definitive)
+            if !finish(generation: gen, reset: definitive) { throw PurchaseAttemptError.superseded }
             throw error
         }
     }
 
-    private func finish(generation gen: Int, reset: Bool) {
+    /// Devolve false se a geração mudou (envio antigo): não toca em nada.
+    private func finish(generation gen: Int, reset: Bool) -> Bool {
         lock.withLock {
+            guard generation == gen else { return false }
             inFlight = false
-            if reset && generation == gen {
+            if reset {
                 activeKey = nil
                 activeRequest = nil
             }
+            return true
         }
     }
 

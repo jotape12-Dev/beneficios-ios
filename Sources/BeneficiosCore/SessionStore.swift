@@ -4,7 +4,10 @@ import Security
 public protocol SessionStore: Sendable {
     func load() -> Session?
     func save(_ session: Session) throws
-    func clear()
+    /// Apaga a sessão. Devolve `true` se nenhum item ficou; `false` se a exclusão falhou
+    /// (o token pode ter ficado no Keychain). A UI limpa o estado em memória de qualquer forma.
+    @discardableResult
+    func clear() -> Bool
 }
 
 public enum SessionStoreError: Error, Equatable, Sendable {
@@ -32,10 +35,12 @@ public final class InMemorySessionStore: SessionStore, @unchecked Sendable {
         storedSession = session
     }
 
-    public func clear() {
+    @discardableResult
+    public func clear() -> Bool {
         lock.lock()
         defer { lock.unlock() }
         storedSession = nil
+        return true
     }
 }
 
@@ -104,8 +109,9 @@ public final class KeychainSessionStore: SessionStore {
         }
     }
 
-    public func clear() {
-        _ = try? remove()
+    @discardableResult
+    public func clear() -> Bool {
+        do { _ = try remove(); return true } catch { return false }
     }
 
     /// Remove o item e reporta falha (errSecItemNotFound conta como sucesso).
