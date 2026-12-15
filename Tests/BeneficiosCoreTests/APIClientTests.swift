@@ -21,7 +21,8 @@ final class APIClientTests: XCTestCase {
         let s = try await makeAPI().login(username: "u", password: "p")
         XCTAssertEqual(s.perfil, .estabelecimento)
         XCTAssertEqual(s.userId, TestSupport.uid)
-        XCTAssertEqual(s.expiresAt.timeIntervalSince1970, 1_797_309_579.189127856 - 0, accuracy: 100_000_000) // data real, só sanidade
+        // fixture: 2026-12-15T04:39:39.189127856Z => 1797309579 + 0.189127856 s
+        XCTAssertEqual(s.expiresAt.timeIntervalSince1970, 1_797_309_579.189127856, accuracy: 0.001)
         let r = FakeURLProtocol.requests[0]
         XCTAssertEqual(r.url?.path, "/auth/login")
         XCTAssertEqual(r.httpMethod, "POST")
@@ -185,18 +186,35 @@ final class APIClientTests: XCTestCase {
         await assertThrows(.decoding) { _ = try await self.makeAPI().balances() }
     }
 
-    func testDetailIsSanitized() {
-        let long = String(repeating: "a", count: 500) + "\\u0007"
-        let body = Data(#"{"detail":"\#(long)"}"#.utf8)
-        guard case .conflict(let d) = URLSessionBeneficiosAPI.map(status: 409, data: body, isLogin: false) else { return XCTFail() }
+    func testDetailIsSanitizedControlCharsTruncatedAndNoTitleFallback() {
+        // Falha se o filtro de caracteres de controle for removido: "\u0007" e "\n" não podem sobreviver.
+        let dirty = Data(#"{"detail":"  ab\u0007c\nd\u0000e  "}"#.utf8)
+        XCTAssertEqual(URLSessionBeneficiosAPI.map(status: 409, data: dirty, isLogin: false), .conflict("abcde"))
+        let long = Data((#"{"detail":""# + String(repeating: "a", count: 500) + #""}"#).utf8)
+        guard case .conflict(let d) = URLSessionBeneficiosAPI.map(status: 409, data: long, isLogin: false) else { return XCTFail() }
         XCTAssertEqual(d.count, 200)
+        // title (inglês) nunca vira detail
+        let onlyTitle = Data(#"{"title":"Conflict","status":409}"#.utf8)
+        XCTAssertEqual(URLSessionBeneficiosAPI.map(status: 409, data: onlyTitle, isLogin: false), .conflict(""))
     }
 
     func testSessionConfigurationIsEphemeralWith30sTimeout() {
         let c = URLSessionBeneficiosAPI.makeSession().configuration
         XCTAssertEqual(c.timeoutIntervalForRequest, 30)
+        XCTAssertEqual(c.timeoutIntervalForResource, 60)
         XCTAssertNil(c.urlCache); XCTAssertNil(c.httpCookieStorage)
         XCTAssertFalse(c.httpShouldSetCookies)
+    }
+
+    /// Usa o init DEFAULT (sem FakeURLProtocol): a sessão real criada pelo cliente tem a configuração segura.
+    func testDefaultInitUsesEphemeralSessionWithTimeouts() throws {
+        let api = URLSessionBeneficiosAPI(baseURL: base)
+        let c = Mirror(reflecting: api).children.first { $0.label == "session" }!.value as! URLSession
+        XCTAssertEqual(c.configuration.timeoutIntervalForRequest, 30)
+        XCTAssertEqual(c.configuration.timeoutIntervalForResource, 60)
+        XCTAssertNil(c.configuration.urlCache); XCTAssertNil(c.configuration.httpCookieStorage)
+        XCTAssertFalse(c.configuration.httpShouldSetCookies)
+        XCTAssertNotEqual(c, URLSession.shared)
     }
 
     // MARK: PurchaseAttempt sobre o cliente real (URLProtocol falso)
