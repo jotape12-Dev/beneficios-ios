@@ -61,7 +61,9 @@ xcodebuild test -project BeneficiosApp.xcodeproj -scheme BeneficiosApp \
 
 ## CI
 
-GitHub Actions, runner `macos-26`, Xcode 26.6, XcodeGen 2.49.1 (zip verificado por SHA-256). O simulador é resolvido dinamicamente por UDID em `scripts/ci-test.sh` (iPhone do runtime iOS mais novo disponível, boot explícito, uma repetição se o destino não for encontrado); versões de Xcode e runtimes são registradas no log. Publica o log completo e o `.xcresult` como artefato. Código compatível com iOS 17.0 e sem APIs do Xcode 27.
+GitHub Actions, runner `macos-26`, Xcode 26.6, XcodeGen 2.49.1 (zip verificado por SHA-256; ver abaixo). O simulador é resolvido dinamicamente por UDID em `scripts/ci-test.sh` (iPhone do runtime iOS mais novo disponível, boot explícito, uma repetição se o destino não for encontrado); versões de Xcode e runtimes são registradas no log. Publica o log completo e o `.xcresult` como artefato. Código compatível com iOS 17.0 e sem APIs do Xcode 27.
+
+**Procedência do hash do XcodeGen:** o SHA-256 de `xcodegen.zip` 2.49.1 foi conferido em 2026-12-15 contra o campo `digest` da API de releases (`gh api repos/yonaskolb/XcodeGen/releases/tags/2.49.1 --jq '.assets[]|{name,digest}'`). Para atualizar, troque versão (URL) e hash juntos em `.github/workflows/ci.yml`, relendo o `digest` da nova release. Limite: o digest é calculado pelo GitHub; não há assinatura do mantenedor.
 
 ## Limites honestos
 
