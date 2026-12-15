@@ -1,6 +1,80 @@
 # Beneficios iOS
 
-App iOS de ESTUDO (SwiftUI + módulo local `BeneficiosCore`) que consome a API de benefícios. Dados fictícios; **não é produção**. Documentação completa na Fase B.
+App iOS de **estudo** (SwiftUI, iOS 17+) que consome a API de benefícios corporativos (`beneficios-api`). Três perfis, uma tela cada: **Colaborador** (saldo, carteiraId copiável, extrato paginado), **Estabelecimento** (compra com idempotência e estorno) e **RH** (crédito em carteira). Sem dependências de terceiros.
 
-## Regra de entrada monetária (`Money.parse`)
-Vírgula é o separador decimal. Ponto só como milhar (grupos de exatamente 3 dígitos, primeiro grupo de 1–3 dígitos sem zero à esquerda). Ponto decimal só com 1–2 dígitos e sem vírgula. Ponto + exatamente 3 dígitos sem vírgula (`1.000`, `0.001`) é ambíguo e é rejeitado. `Money.format` é manual (sem Locale, espaço comum em vez de NBSP).
+> Dados fictícios. **Não é produção.** Nenhum segredo, e-mail pessoal ou empresa real no repositório.
+
+## O que é / o que não é
+
+| É | Não é |
+|---|---|
+| Projeto de estudo de cliente iOS contra uma API local | App publicado, em produção ou em loja |
+| Módulo `BeneficiosCore` testado sem backend (URLProtocol falso + fixtures reais) | Garantia de comportamento do backend: a verificação contra o backend real é uma suíte separada |
+| Compra com `Idempotency-Key` reutilizada em reenvios incertos | Prova de "exatamente uma vez" fim a fim |
+
+## Arquitetura
+
+```
+App/                      SwiftUI: Views, ViewModels (@Observable), composição   (sem rede nas Views)
+AppTests/                 testes de ViewModel com MockBeneficiosAPI
+Sources/BeneficiosCore/   módulo SwiftPM local (sem dependências)
+  BeneficiosAPI           protocolo; URLSessionBeneficiosAPI (real) e MockBeneficiosAPI (testes/previews)
+  PurchaseAttempt         chave de idempotência por tentativa, reentrância e reset
+  SessionStore            Keychain (JSON da Session) e InMemory
+  Money, ISO8601Date, JWTDecoder, APIError, APIConfiguration
+Tests/BeneficiosCoreTests/  XCTest + Fixtures/ (respostas reais capturadas do backend 30b1016)
+Config/                   xcconfig + Info-Debug.plist / Info-Release.plist (ATS)
+project.yml               XcodeGen (o .xcodeproj não é versionado)
+```
+
+Decisões relevantes:
+- **Dinheiro** é `Int64` em centavos; sem `Double`/`Float`. `Money.format` é manual (sem `Locale`, espaço comum em vez de NBSP; a UI não deve comparar com `NumberFormatter`).
+- **`Money.parse` (regra fechada)**: vírgula é o separador decimal; ponto só como milhar (grupos de exatamente 3 dígitos, primeiro grupo de 1–3 dígitos sem zero à esquerda: `1.234,56`); ponto decimal só com 1–2 dígitos e sem vírgula (`10.50`); ponto + exatamente 3 dígitos sem vírgula (`1.000`, `0.001`) é **ambíguo e rejeitado**; zero à esquerda, > 2 casas, valor ≤ 0, vazio e overflow retornam `nil`.
+- **Sessão**: token e expiração no Keychain (`WhenUnlockedThisDeviceOnly`). O perfil vem do claim `perfil` do JWT decodificado **sem validar assinatura**: serve só para rotear a tela; a autorização é do backend. Sem refresh.
+- **Rede**: `URLSessionConfiguration.ephemeral` (sem cache em disco nem cookies), timeout 30 s (o lock timeout do backend é 5 s e o 503 precisa chegar limpo). Nada de token/senha em log; `Session` redige o token ao imprimir.
+- **Datas**: o backend emite 0 a 9 dígitos de fração; decoder próprio.
+- **Erros**: `ProblemDetail` com todos os campos opcionais (o backend não envia `type`). 401 no login = credenciais inválidas; 401 nas demais rotas = sessão expirada; 503 = tente novamente com a **mesma** chave; 422 de compra tem mensagem única (o backend usa o mesmo `detail` para saldo e categoria).
+- **Idempotência**: a chave nasce na primeira tentativa e é reutilizada após 503, rede/timeout, 500/502/504 e resposta ilegível; nova após 2xx, mudança de carteira/valor ou erro definitivo. `reset()` (logout/401) libera a tentativa em voo; um envio antigo que terminar depois é descartado (`superseded`). `alreadyInFlight` e `superseded` são no-op para a UI.
+- **ATS**: exceção só em Debug (`NSAllowsLocalNetworking`); Release exige https (checado em CI por `scripts/check-ats.sh`).
+
+## Como rodar o app
+
+1. Suba o backend local da API em `http://localhost:8080` (perfil `local`, seed fictício). O repositório da API traz um `docker-compose`; se o plugin `docker compose` não existir no seu Docker/Colima, use a alternativa com a imagem `docker:cli` (veja o README da API).
+2. `brew install xcodegen` (CI usa 2.49.1) e `xcodegen generate`.
+3. Abra `BeneficiosApp.xcodeproj`, escolha um simulador iPhone e rode. Debug aponta para `http://localhost:8080` (`Config/Debug.xcconfig`; se o simulador não alcançar `localhost`, troque por `127.0.0.1`).
+4. Usuários fictícios do seed local (senha `password`, **só perfil local**): `rh.demo@example.invalid` (RH), `colaborador.demo@example.invalid` (Colaborador), `estabelecimento.demo@example.invalid` (Estabelecimento, REFEICAO). O app não embute senha.
+
+O `carteiraId` não é pesquisável: o colaborador o vê na própria tela e o estabelecimento/RH o **colam** (UUID validado). Sem QR.
+
+## Como rodar os testes
+
+```bash
+xcodegen generate
+xcodebuild test -project BeneficiosApp.xcodeproj -scheme BeneficiosApp \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'
+```
+
+- O scheme roda `BeneficiosCoreTests` e `AppTests` no simulador. Os testes de Keychain precisam do simulador e de assinatura ad-hoc (não passe `CODE_SIGNING_ALLOWED=NO`).
+- `swift test` (macOS) roda o Core, mas pula o teste de Keychain.
+- Nenhum teste depende do backend no ar. Nas fixtures de `Tests/BeneficiosCoreTests/Fixtures` o token está redigido.
+- Cada `xcodebuild` imprime um "Executed N tests" **por bundle** (Core e App); some os dois.
+
+## CI
+
+GitHub Actions, runner `macos-26`, Xcode 26.6, simulador iOS 26.5 (iPhone 17 Pro), XcodeGen 2.49.1. Publica o log completo e o `.xcresult` como artefato. Código compatível com iOS 17.0 e sem APIs do Xcode 27.
+
+## Limites honestos
+
+- Sem refresh nem revogação de JWT; sessão expira e volta ao login.
+- Histórico de compras do estabelecimento existe só na sessão (a API não lista compras); é perdido ao sair/reabrir.
+- Se o resultado de uma compra for incerto (ex.: 503) e o usuário **mudar o valor e depois voltar ao original**, a chave é nova e pode haver compra duplicada real.
+- O app não distingue um replay idempotente da primeira execução (a resposta é idêntica).
+- Sem QR/scanner; sem teste em dispositivo real; sem auditoria completa de VoiceOver (só rótulos básicos).
+- Os testes unitários provam o cliente contra respostas gravadas, não contra o backend vivo.
+- O backend não está em produção; não há afirmação de números de concorrência além do README da API.
+
+## Prints
+
+Prints da UI ficam em `docs/screenshots/` (capturados pela Vitral/Prova). _Placeholder: ainda não adicionados._
+
+Fluxo e textos de erro das telas: [docs/UI.md](docs/UI.md).
