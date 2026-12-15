@@ -90,6 +90,19 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(sent["valorCentavos"] as? Int, 2000)
     }
 
+    /// U5: UUID sempre em minúsculas no corpo e no path, mesmo que o UUID de entrada tenha sido criado em maiúsculas.
+    func testUUIDsAreLowercaseInBodyAndPath() async throws {
+        let upper = UUID(uuidString: "ABCDEFAB-ABCD-ABCD-ABCD-ABCDEFABCDEF")!
+        FakeURLProtocol.reset([try fixture("compra_201").reply, try fixture("credito_201").reply])
+        let api = makeAPI()
+        _ = try await api.purchase(carteiraId: upper, valorCentavos: 100, idempotencyKey: "k")
+        _ = try await api.credit(carteiraId: upper, valorCentavos: 100)
+        let body = String(data: FakeURLProtocol.requests[0].httpBody!, encoding: .utf8)!
+        XCTAssertTrue(body.contains("abcdefab-abcd-abcd-abcd-abcdefabcdef"))
+        XCTAssertFalse(body.contains("ABCDEF"))
+        XCTAssertEqual(FakeURLProtocol.requests[1].url?.path, "/carteiras/abcdefab-abcd-abcd-abcd-abcdefabcdef/creditos")
+    }
+
     func testReverse() async throws {
         FakeURLProtocol.reset([try fixture("estorno_201").reply])
         let r = try await makeAPI().reverse(compraId: 3)
