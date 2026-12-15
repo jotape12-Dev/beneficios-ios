@@ -15,13 +15,14 @@ Branch `feat/intelligence` (clone `beneficios-ios-trilho`, sem push). Base `65ba
 - `swift test`: 123 testes, 1 skip (Keychain), 0 falhas (em `4f105d5`).
 - `xcodebuild test` iPhone 17 Pro iOS 26.5: 160 (67 App + 93 Core), 0 falhas, em `c09f3a4` (não reexecutado depois, por cota).
 
-## Falta — (c) UI SwiftUI do colaborador (SPEC §9)
-Nada da UI escrito ainda. Plano:
-1. `AttemptsViewModel` (lista `/carteiras/me/tentativas`, paginação, offline/erro) + `AttemptDetailViewModel`.
-2. `DiagnosisViewModel`: pergunta opcional, `DiagnosisRunner` com progresso genérico, cancelamento, descarte de resultado antigo (geração), NEEDS_SELECTION → escolher candidato, INSUFFICIENT_EVIDENCE → rascunho revisável/descartável, pendência sem tela de OTP.
-3. Views: Carteira → "Tentativas recentes" → Detalhe → "Entender esta compra"; frase + detalhes expansíveis + data da decisão + fonte + próximo passo; accessibilityIdentifiers estáveis; Dynamic Type/VoiceOver/escuro; BRL; fuso.
-4. Composição: `DIAGNOSIS_BASE_URL` opcional em `APIConfiguration`; sem ela, botão de diagnóstico oculto. Caches na VM, descartados no logout (`tearDown`).
-5. Testes de VM; XCUITest com stack local real (pendente).
+## (c) UI SwiftUI do colaborador (SPEC §9) — em andamento
+- `1635275` WIP: Carteira → Tentativas recentes → Detalhe → "Entender esta compra" (pergunta opcional, progresso
+  genérico, cancelar, NEEDS_SELECTION com escolha, rascunho revisável/descartável, data da decisão, fonte, próximo
+  passo; pendência sem entrada de OTP). `DIAGNOSIS_BASE_URL` opcional (Debug `localhost:18000`).
+- Testes de VM: 18 novos (AttemptsViewModel 7, DiagnosisViewModel 9, composição 2), rodados com `-only-testing`, 0 falhas.
+
+Falta: XCUITest com stack local real; capturas (recusa, ambiguidade, falta de evidência); conferência manual de
+Dynamic Type/VoiceOver/escuro; xcodebuild completo final; mapa/alternativas (após M6).
 
 ## Comandos
 ```sh
