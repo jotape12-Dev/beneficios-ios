@@ -1,0 +1,3 @@
+SLASH = /
+API_BASE_URL = https:$(SLASH)$(SLASH)api.beneficios.invalid
+INFOPLIST_FILE = Config/Info-Release.plist
