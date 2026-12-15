@@ -17,6 +17,16 @@ struct AttemptsListView: View {
                                        description: Text("Compras aprovadas, recusadas e pendentes aparecem aqui."))
                     .accessibilityIdentifier("attempts.empty")
             }
+            if let general = model.makeGeneralDiagnosis() {
+                Section {
+                    NavigationLink {
+                        GeneralDiagnosisView(model: general)
+                    } label: {
+                        Label("Perguntar sobre uma compra", systemImage: "questionmark.bubble")
+                    }
+                    .accessibilityIdentifier("attempts.ask")
+                }
+            }
             ForEach(model.items) { attempt in
                 NavigationLink {
                     AttemptDetailView(model: model.makeDetail(for: attempt))
@@ -233,5 +243,38 @@ struct DiagnosisSection: View {
         .accessibilityIdentifier("diagnosis.details")
         Button("Perguntar de novo") { model.ask() }
             .accessibilityIdentifier("diagnosis.askAgain")
+    }
+}
+
+/// Pergunta sem tentativa definida: o serviço pode pedir escolha (NEEDS_SELECTION) ou não achar evidência.
+struct GeneralDiagnosisView: View {
+    @State var model: DiagnosisViewModel
+
+    var body: some View {
+        List {
+            if model.state == .idle || { if case .failed = model.state { return true }; return false }() {
+                Section {
+                    TextField("Valor (opcional), ex.: 81,00", text: $model.amountInput)
+                        .keyboardType(.decimalPad)
+                        .accessibilityIdentifier("diagnosis.amount")
+                    DatePicker("Data da compra", selection: $model.date, in: ...Date(), displayedComponents: .date)
+                        .accessibilityIdentifier("diagnosis.date")
+                } footer: {
+                    Text("Sem valor, a pergunta vale para as tentativas recentes.")
+                }
+            }
+            if let c = model.selectedCandidate {
+                Section("Tentativa escolhida") {
+                    LabeledContent("Valor", value: Money.format(cents: c.amountCents))
+                        .accessibilityIdentifier("diagnosis.selected.amount")
+                    LabeledContent("Quando", value: DateFormatting.formatPtBR(c.occurredAt))
+                        .accessibilityIdentifier("diagnosis.selected.occurredAt")
+                }
+            }
+            DiagnosisSection(model: model, decisionDate: model.selectedCandidate?.occurredAt)
+        }
+        .navigationTitle("Perguntar sobre uma compra")
+        .navigationBarTitleDisplayMode(.inline)
+        .onDisappear { model.cancel() }
     }
 }

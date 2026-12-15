@@ -79,6 +79,11 @@ final class AttemptsViewModel {
         }
     }
 
+    /// "Perguntar sobre uma compra" (sem tentativa definida). nil sem serviço de diagnóstico.
+    func makeGeneralDiagnosis() -> DiagnosisViewModel? {
+        diagnosis.map { DiagnosisViewModel(attemptId: nil, runner: $0, onSessionExpired: onSessionExpired) }
+    }
+
     func makeDetail(for summary: AttemptSummary) -> AttemptDetailViewModel {
         let detail = AttemptDetailViewModel(summary: summary, api: api, diagnosis: diagnosis, onSessionExpired: onSessionExpired)
         if let merchants {
@@ -203,7 +208,8 @@ final class DiagnosisViewModel {
         case failed(message: String, requestId: String?)
     }
 
-    let attemptId: UUID
+    /// nil = pergunta livre ("Perguntar sobre uma compra"): o serviço pode pedir seleção ou não achar evidência.
+    let attemptId: UUID?
     private let runner: DiagnosisRunner
     private let onSessionExpired: () -> Void
     private var generation = 0
@@ -217,7 +223,13 @@ final class DiagnosisViewModel {
     private(set) var draftDiscarded = false
     private(set) var questionError: String?
 
-    init(attemptId: UUID, runner: DiagnosisRunner, onSessionExpired: @escaping () -> Void) {
+    /// Pergunta livre: valor (texto pt-BR) e data opcionais viram `filters` (data no fuso do serviço).
+    var amountInput = ""
+    var date = Date()
+    /// Candidato escolhido em NEEDS_SELECTION: a tela mostra o valor/data DELE.
+    private(set) var selectedCandidate: DiagnosisCandidate?
+
+    init(attemptId: UUID?, runner: DiagnosisRunner, onSessionExpired: @escaping () -> Void) {
         self.attemptId = attemptId
         self.runner = runner
         self.onSessionExpired = onSessionExpired
@@ -226,10 +238,14 @@ final class DiagnosisViewModel {
     var isChecking: Bool { state == .checking }
     var response: DiagnosisResponse? { if case .answered(let r) = state { return r }; return nil }
 
-    func ask() { start(selecting: attemptId) }
+    func ask() {
+        selectedCandidate = nil
+        start(selecting: attemptId)
+    }
 
     /// NEEDS_SELECTION: o colaborador escolhe o candidato; a pergunta é refeita para ele.
     func select(_ candidate: DiagnosisCandidate) {
+        selectedCandidate = candidate
         onSelectAttempt?(candidate.attemptId)
         start(selecting: candidate.attemptId)
     }
@@ -245,11 +261,25 @@ final class DiagnosisViewModel {
     /// Aguarda a tarefa corrente (testes).
     func waitForCompletion() async { await task?.value }
 
-    private func start(selecting id: UUID) {
+    private func start(selecting id: UUID?) {
         questionError = nil
         let request: DiagnosisRequest
         do {
-            request = try .forAttempt(id, question: question)
+            if let id {
+                request = try .forAttempt(id, question: question)
+            } else {
+                let amount = amountInput.trimmingCharacters(in: .whitespaces)
+                let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
+                var selector = DiagnosisRequest.Selector.none
+                if !amount.isEmpty {
+                    guard let cents = Money.parse(amount), cents > 0 else {
+                        questionError = AmountInput.help(for: amount) ?? AmountInput.formatHelp
+                        return
+                    }
+                    selector = .filters(localDate: DiagnosisRequest.localDate(date), amountCents: cents)
+                }
+                request = try DiagnosisRequest(question: q.isEmpty ? DiagnosisRequest.defaultQuestion : q, selector: selector)
+            }
         } catch DiagnosisError.sensitiveQuestion {
             questionError = "Não informe códigos, senhas ou números de cartão. Reformule a pergunta."
             return
