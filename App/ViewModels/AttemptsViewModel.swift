@@ -22,10 +22,17 @@ final class AttemptsViewModel {
 
     /// Fábrica do diagnóstico (nil = serviço não configurado: botão oculto).
     let diagnosis: DiagnosisRunner?
+    /// Alternativas próximas (nil = serviço não configurado).
+    let merchants: (any MerchantsAPI)?
+    private let locationFactory: @MainActor () -> LocationProviding
 
-    init(api: any AttemptsAPI, diagnosis: DiagnosisRunner?, pageSize: Int = 20, onSessionExpired: @escaping () -> Void) {
+    init(api: any AttemptsAPI, diagnosis: DiagnosisRunner?, merchants: (any MerchantsAPI)? = nil,
+         location: @escaping @MainActor () -> LocationProviding = { CoreLocationProvider() },
+         pageSize: Int = 20, onSessionExpired: @escaping () -> Void) {
         self.api = api
         self.diagnosis = diagnosis
+        self.merchants = merchants
+        self.locationFactory = location
         self.pageSize = pageSize
         self.onSessionExpired = onSessionExpired
     }
@@ -73,7 +80,15 @@ final class AttemptsViewModel {
     }
 
     func makeDetail(for summary: AttemptSummary) -> AttemptDetailViewModel {
-        AttemptDetailViewModel(summary: summary, api: api, diagnosis: diagnosis, onSessionExpired: onSessionExpired)
+        let detail = AttemptDetailViewModel(summary: summary, api: api, diagnosis: diagnosis, onSessionExpired: onSessionExpired)
+        // Alternativas só fazem sentido quando a recusa foi pela categoria do estabelecimento.
+        if let merchants, summary.status == .declined, summary.reasonCode == .categoryMismatch {
+            let category = summary.walletCategory, expired = onSessionExpired, factory = locationFactory
+            detail.makeAlternatives = {
+                AlternativesViewModel(category: category, api: merchants, location: factory(), onSessionExpired: expired)
+            }
+        }
+        return detail
     }
 
     /// Logout/troca de usuário: nada da sessão anterior permanece.
@@ -94,6 +109,8 @@ final class AttemptDetailViewModel {
     private(set) var isLoading = false
     private(set) var errorMessage: String?
     let diagnosis: DiagnosisViewModel?
+    /// Presente quando "Ver alternativas próximas" se aplica a esta tentativa.
+    var makeAlternatives: (@MainActor () -> AlternativesViewModel)?
 
     init(summary: AttemptSummary, api: any AttemptsAPI, diagnosis: DiagnosisRunner?, onSessionExpired: @escaping () -> Void) {
         self.summary = summary

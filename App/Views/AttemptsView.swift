@@ -96,6 +96,17 @@ struct AttemptDetailView: View {
                         .accessibilityIdentifier("attempt.pendingNotice")
                 }
             }
+            if let makeAlternatives = model.makeAlternatives {
+                Section {
+                    NavigationLink {
+                        AlternativesView(model: makeAlternatives())
+                    } label: {
+                        Label("Ver alternativas próximas", systemImage: "mappin.and.ellipse")
+                    }
+                    .accessibilityHint("Estabelecimentos que aceitam a sua carteira de \(CategoryLabel.text(for: model.summary.walletCategory))")
+                    .accessibilityIdentifier("attempt.alternatives")
+                }
+            }
             if let diagnosis = model.diagnosis {
                 DiagnosisSection(model: diagnosis, decisionDate: model.summary.occurredAt)
             }

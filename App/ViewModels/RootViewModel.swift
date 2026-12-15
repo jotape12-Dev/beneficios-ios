@@ -17,15 +17,17 @@ final class RootViewModel {
     /// Tentativas + diagnóstico do colaborador; recriado por sessão e descartado no logout.
     private(set) var attempts: AttemptsViewModel?
     private let diagnosisRunner: DiagnosisRunner?
+    private let merchantsAPI: (any MerchantsAPI)?
     private(set) var merchant: MerchantViewModel?
     private(set) var hr: HRViewModel?
     private var builtFor: UUID?
 
     init(api: any BeneficiosAPI, sessionStore: any SessionStore, now: @escaping () -> Date = Date.init,
          defaults: UserDefaults = .standard, sessionManager: SessionManager? = nil, sessionAPI: (any SessionAPI)? = nil,
-         diagnosis: DiagnosisRunner? = nil) {
+         diagnosis: DiagnosisRunner? = nil, merchants: (any MerchantsAPI)? = nil) {
         self.api = api
         self.diagnosisRunner = diagnosis
+        self.merchantsAPI = merchants
         self.sessionStore = sessionStore
         self.sessionAPI = sessionAPI
         self.sessionManager = sessionManager
@@ -42,18 +44,27 @@ final class RootViewModel {
     /// Instância real: Keychain + URLSessionBeneficiosAPI. A URL vem de APIConfiguration (https
     /// obrigatório fora de Debug); configuração inválida NÃO cai em localhost: devolve erro para a UI.
     static func live() -> Result<RootViewModel, APIConfigurationError> {
+        var info = Bundle.main.infoDictionary ?? [:]
+        let store = KeychainSessionStore()
+        #if DEBUG
+        // Somente Debug (XCUITest contra stack local): destino por variável de lançamento e sessão limpa.
+        let env = ProcessInfo.processInfo.environment
+        for key in ["API_BASE_URL", "DIAGNOSIS_BASE_URL"] {
+            if let value = env["BENEFICIOS_" + key] { info[key] = value }
+        }
+        if ProcessInfo.processInfo.arguments.contains("-uiTestResetSession") { _ = store.clear() }
+        #endif
         let base: URL
-        do { base = try APIConfiguration.baseURL() }
+        do { base = try APIConfiguration.baseURL(infoDictionary: info) }
         catch let error as APIConfigurationError { return .failure(error) }
         catch { return .failure(.missingOrInvalidURL) }
-        let store = KeychainSessionStore()
         let (api, auth) = AuthenticatedBeneficiosAPI.live(baseURL: base, store: store)
         // Diagnóstico opcional: sem DIAGNOSIS_BASE_URL válida, "Entender esta compra" não aparece.
-        let diagnosis = APIConfiguration.diagnosisBaseURL().map {
-            DiagnosisRunner(api: AuthenticatedDiagnosisAPI.live(baseURL: $0, sessions: api.sessions))
+        let intelligence = APIConfiguration.diagnosisBaseURL(infoDictionary: info).map {
+            AuthenticatedDiagnosisAPI.live(baseURL: $0, sessions: api.sessions)
         }
         return .success(RootViewModel(api: api, sessionStore: store, sessionManager: api.sessions, sessionAPI: auth,
-                                      diagnosis: diagnosis))
+                                      diagnosis: intelligence.map { DiagnosisRunner(api: $0) }, merchants: intelligence))
     }
 
     func buildRoleModels() {
@@ -68,7 +79,8 @@ final class RootViewModel {
         case .colaborador:
             collaborator = CollaboratorViewModel(api: api, onSessionExpired: expired)
             if let attemptsAPI = api as? any AttemptsAPI {
-                attempts = AttemptsViewModel(api: attemptsAPI, diagnosis: diagnosisRunner, onSessionExpired: expired)
+                attempts = AttemptsViewModel(api: attemptsAPI, diagnosis: diagnosisRunner, merchants: merchantsAPI,
+                                             onSessionExpired: expired)
             }
         case .estabelecimento: merchant = MerchantViewModel(api: api, onSessionExpired: expired)
         case .rh: hr = HRViewModel(api: api, onSessionExpired: expired)
