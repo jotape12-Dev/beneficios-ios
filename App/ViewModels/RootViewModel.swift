@@ -14,13 +14,18 @@ final class RootViewModel {
     let app: AppViewModel
     private(set) var login: LoginViewModel!
     private(set) var collaborator: CollaboratorViewModel?
+    /// Tentativas + diagnóstico do colaborador; recriado por sessão e descartado no logout.
+    private(set) var attempts: AttemptsViewModel?
+    private let diagnosisRunner: DiagnosisRunner?
     private(set) var merchant: MerchantViewModel?
     private(set) var hr: HRViewModel?
     private var builtFor: UUID?
 
     init(api: any BeneficiosAPI, sessionStore: any SessionStore, now: @escaping () -> Date = Date.init,
-         defaults: UserDefaults = .standard, sessionManager: SessionManager? = nil, sessionAPI: (any SessionAPI)? = nil) {
+         defaults: UserDefaults = .standard, sessionManager: SessionManager? = nil, sessionAPI: (any SessionAPI)? = nil,
+         diagnosis: DiagnosisRunner? = nil) {
         self.api = api
+        self.diagnosisRunner = diagnosis
         self.sessionStore = sessionStore
         self.sessionAPI = sessionAPI
         self.sessionManager = sessionManager
@@ -43,7 +48,12 @@ final class RootViewModel {
         catch { return .failure(.missingOrInvalidURL) }
         let store = KeychainSessionStore()
         let (api, auth) = AuthenticatedBeneficiosAPI.live(baseURL: base, store: store)
-        return .success(RootViewModel(api: api, sessionStore: store, sessionManager: api.sessions, sessionAPI: auth))
+        // Diagnóstico opcional: sem DIAGNOSIS_BASE_URL válida, "Entender esta compra" não aparece.
+        let diagnosis = APIConfiguration.diagnosisBaseURL().map {
+            DiagnosisRunner(api: AuthenticatedDiagnosisAPI.live(baseURL: $0, sessions: api.sessions))
+        }
+        return .success(RootViewModel(api: api, sessionStore: store, sessionManager: api.sessions, sessionAPI: auth,
+                                      diagnosis: diagnosis))
     }
 
     func buildRoleModels() {
@@ -53,9 +63,13 @@ final class RootViewModel {
         // U2: o 401 só vale para a sessão que originou a requisição.
         let origin = session
         let expired: () -> Void = { [weak self] in self?.app.handleSessionExpired(from: origin) }
-        collaborator = nil; merchant = nil; hr = nil
+        collaborator = nil; merchant = nil; hr = nil; attempts?.reset(); attempts = nil
         switch session.perfil {
-        case .colaborador: collaborator = CollaboratorViewModel(api: api, onSessionExpired: expired)
+        case .colaborador:
+            collaborator = CollaboratorViewModel(api: api, onSessionExpired: expired)
+            if let attemptsAPI = api as? any AttemptsAPI {
+                attempts = AttemptsViewModel(api: attemptsAPI, diagnosis: diagnosisRunner, onSessionExpired: expired)
+            }
         case .estabelecimento: merchant = MerchantViewModel(api: api, onSessionExpired: expired)
         case .rh: hr = HRViewModel(api: api, onSessionExpired: expired)
         }
@@ -71,7 +85,8 @@ final class RootViewModel {
 
     private func tearDown() {
         merchant?.resetPurchaseAttempt()
-        collaborator = nil; merchant = nil; hr = nil; builtFor = nil
+        attempts?.reset()
+        collaborator = nil; merchant = nil; hr = nil; attempts = nil; builtFor = nil
         login.password = ""
     }
 }
