@@ -81,10 +81,9 @@ final class AttemptsViewModel {
 
     func makeDetail(for summary: AttemptSummary) -> AttemptDetailViewModel {
         let detail = AttemptDetailViewModel(summary: summary, api: api, diagnosis: diagnosis, onSessionExpired: onSessionExpired)
-        // Alternativas só fazem sentido quando a recusa foi pela categoria do estabelecimento.
-        if let merchants, summary.status == .declined, summary.reasonCode == .categoryMismatch {
-            let category = summary.walletCategory, expired = onSessionExpired, factory = locationFactory
-            detail.makeAlternatives = {
+        if let merchants {
+            let expired = onSessionExpired, factory = locationFactory
+            detail.alternativesFactory = { category in
                 AlternativesViewModel(category: category, api: merchants, location: factory(), onSessionExpired: expired)
             }
         }
@@ -102,30 +101,89 @@ final class AttemptsViewModel {
 @MainActor
 @Observable
 final class AttemptDetailViewModel {
+    /// Dados exibidos no topo: sempre da tentativa em foco (a original ou a escolhida em NEEDS_SELECTION).
+    struct Header: Equatable {
+        let attemptId: UUID
+        let status: AttemptStatus
+        let reason: AttemptReason?
+        let amountCents: Int64
+        let merchantId: UUID
+        let occurredAt: Date
+        let walletCategory: String
+        let acceptedCategory: String
+    }
+
     let summary: AttemptSummary
     private let api: any AttemptsAPI
     private let onSessionExpired: () -> Void
+    /// Tentativa em foco. Muda quando o colaborador escolhe outro candidato no diagnóstico.
+    private(set) var subjectId: UUID
     private(set) var detail: AttemptDetail?
     private(set) var isLoading = false
     private(set) var errorMessage: String?
+    private var loadGeneration = 0
     let diagnosis: DiagnosisViewModel?
-    /// Presente quando "Ver alternativas próximas" se aplica a esta tentativa.
-    var makeAlternatives: (@MainActor () -> AlternativesViewModel)?
+    /// Fábrica de alternativas por categoria (nil = serviço não configurado).
+    var alternativesFactory: (@MainActor (String) -> AlternativesViewModel)?
 
     init(summary: AttemptSummary, api: any AttemptsAPI, diagnosis: DiagnosisRunner?, onSessionExpired: @escaping () -> Void) {
         self.summary = summary
+        self.subjectId = summary.attemptId
         self.api = api
         self.onSessionExpired = onSessionExpired
         self.diagnosis = diagnosis.map { DiagnosisViewModel(attemptId: summary.attemptId, runner: $0, onSessionExpired: onSessionExpired) }
+        self.diagnosis?.onSelectAttempt = { [weak self] id in
+            guard let self, self.switchFocus(to: id) else { return }
+            Task { await self.load() }
+        }
+    }
+
+    /// nil enquanto o detalhe da tentativa escolhida não chegou: a tela não mostra dados de OUTRA tentativa.
+    var header: Header? {
+        if let d = detail, d.attemptId == subjectId {
+            return Header(attemptId: d.attemptId, status: d.status, reason: d.effectiveReason, amountCents: d.amountCents,
+                          merchantId: d.merchantId, occurredAt: d.occurredAt, walletCategory: d.walletCategory,
+                          acceptedCategory: d.acceptedCategory)
+        }
+        guard subjectId == summary.attemptId else { return nil }
+        return Header(attemptId: summary.attemptId, status: summary.status, reason: summary.reasonCode,
+                      amountCents: summary.amountCents, merchantId: summary.merchantId, occurredAt: summary.occurredAt,
+                      walletCategory: summary.walletCategory, acceptedCategory: summary.acceptedCategory)
+    }
+
+    /// Alternativas só fazem sentido quando a recusa EM FOCO foi pela categoria do estabelecimento.
+    var makeAlternatives: (@MainActor () -> AlternativesViewModel)? {
+        guard let factory = alternativesFactory, let h = header, h.status == .declined, h.reason == .categoryMismatch else { return nil }
+        let category = h.walletCategory
+        return { factory(category) }
+    }
+
+    /// Troca o foco IMEDIATAMENTE (a tela deixa de mostrar a tentativa anterior); o carregamento vem depois.
+    @discardableResult
+    func switchFocus(to id: UUID) -> Bool {
+        guard id != subjectId else { return false }
+        subjectId = id
+        detail = nil
+        errorMessage = nil
+        return true
+    }
+
+    func focus(on id: UUID) async {
+        if switchFocus(to: id) { await load() }
     }
 
     func load() async {
+        loadGeneration += 1
+        let gen = loadGeneration, id = subjectId
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        defer { if gen == loadGeneration { isLoading = false } }
         do {
-            detail = try await api.attempt(id: summary.attemptId)
+            let loaded = try await api.attempt(id: id)
+            guard gen == loadGeneration, id == subjectId else { return }
+            detail = loaded
         } catch {
+            guard gen == loadGeneration else { return }
             if ErrorMessageMapper.isSessionExpired(error) { onSessionExpired(); return }
             if case APIError.notFound = error { errorMessage = "Tentativa não encontrada." }
             else { errorMessage = ErrorMessageMapper.message(for: error) }
@@ -153,6 +211,8 @@ final class DiagnosisViewModel {
 
     var question = ""
     private(set) var state: State = .idle
+    /// Avisa o detalhe para trocar o foco quando o colaborador escolhe outro candidato.
+    var onSelectAttempt: ((UUID) -> Void)?
     /// Rascunho de atendimento visível até o colaborador descartá-lo. Nunca é enviado automaticamente.
     private(set) var draftDiscarded = false
     private(set) var questionError: String?
@@ -169,7 +229,10 @@ final class DiagnosisViewModel {
     func ask() { start(selecting: attemptId) }
 
     /// NEEDS_SELECTION: o colaborador escolhe o candidato; a pergunta é refeita para ele.
-    func select(_ candidate: DiagnosisCandidate) { start(selecting: candidate.attemptId) }
+    func select(_ candidate: DiagnosisCandidate) {
+        onSelectAttempt?(candidate.attemptId)
+        start(selecting: candidate.attemptId)
+    }
 
     func cancel() {
         generation += 1

@@ -76,25 +76,32 @@ struct AttemptDetailView: View {
 
     var body: some View {
         List {
-            Section {
-                LabeledContent("Situação", value: AttemptText.status(model.summary.status))
-                    .accessibilityIdentifier("attempt.status")
-                LabeledContent("Valor", value: Money.format(cents: model.summary.amountCents))
-                LabeledContent("Local", value: AttemptText.merchant(model.summary.merchantId))
-                LabeledContent("Quando", value: DateFormatting.formatPtBR(model.summary.occurredAt))
-                LabeledContent("Carteira usada", value: CategoryLabel.text(for: model.summary.walletCategory))
-                LabeledContent("Categoria aceita", value: CategoryLabel.text(for: model.summary.acceptedCategory))
-                if let reason = model.detail?.effectiveReason ?? model.summary.reasonCode {
-                    LabeledContent("Motivo registrado", value: AttemptText.reason(reason))
-                        .accessibilityIdentifier("attempt.reason")
-                }
-            }
-            if model.summary.status == .pendingConfirmation {
+            if let h = model.header {
                 Section {
-                    Label("Esta compra aguarda confirmação no fluxo oficial com o estabelecimento. Nada foi debitado.",
-                          systemImage: "clock")
-                        .accessibilityIdentifier("attempt.pendingNotice")
+                    LabeledContent("Situação", value: AttemptText.status(h.status))
+                        .accessibilityIdentifier("attempt.status")
+                    LabeledContent("Valor", value: Money.format(cents: h.amountCents))
+                        .accessibilityIdentifier("attempt.amount")
+                    LabeledContent("Local", value: AttemptText.merchant(h.merchantId))
+                    LabeledContent("Quando", value: DateFormatting.formatPtBR(h.occurredAt))
+                        .accessibilityIdentifier("attempt.occurredAt")
+                    LabeledContent("Carteira usada", value: CategoryLabel.text(for: h.walletCategory))
+                    LabeledContent("Categoria aceita", value: CategoryLabel.text(for: h.acceptedCategory))
+                    if let reason = h.reason {
+                        LabeledContent("Motivo registrado", value: AttemptText.reason(reason))
+                            .accessibilityIdentifier("attempt.reason")
+                    }
                 }
+                .accessibilityIdentifier("attempt.header.\(h.attemptId.uuidString.lowercased())")
+                if h.status == .pendingConfirmation {
+                    Section {
+                        Label("Esta compra aguarda confirmação no fluxo oficial com o estabelecimento. Nada foi debitado.",
+                              systemImage: "clock")
+                            .accessibilityIdentifier("attempt.pendingNotice")
+                    }
+                }
+            } else {
+                ProgressView("Carregando a tentativa escolhida…").accessibilityIdentifier("attempt.switching")
             }
             if let makeAlternatives = model.makeAlternatives {
                 Section {
@@ -103,12 +110,12 @@ struct AttemptDetailView: View {
                     } label: {
                         Label("Ver alternativas próximas", systemImage: "mappin.and.ellipse")
                     }
-                    .accessibilityHint("Estabelecimentos que aceitam a sua carteira de \(CategoryLabel.text(for: model.summary.walletCategory))")
+                    .accessibilityHint("Estabelecimentos que aceitam a sua carteira")
                     .accessibilityIdentifier("attempt.alternatives")
                 }
             }
             if let diagnosis = model.diagnosis {
-                DiagnosisSection(model: diagnosis, decisionDate: model.summary.occurredAt)
+                DiagnosisSection(model: diagnosis, decisionDate: model.header?.occurredAt)
             }
             if let detail = model.detail, !detail.events.isEmpty {
                 Section("Histórico") {
@@ -137,7 +144,7 @@ struct AttemptDetailView: View {
 
 struct DiagnosisSection: View {
     @Bindable var model: DiagnosisViewModel
-    let decisionDate: Date
+    let decisionDate: Date?
     @State private var showDetails = false
 
     var body: some View {
@@ -210,8 +217,10 @@ struct DiagnosisSection: View {
                 .buttonStyle(.borderless)
             }
         }
-        LabeledContent("Data da decisão", value: DateFormatting.formatPtBR(decisionDate))
-            .accessibilityIdentifier("diagnosis.decisionDate")
+        if let decisionDate {
+            LabeledContent("Data da decisão", value: DateFormatting.formatPtBR(decisionDate))
+                .accessibilityIdentifier("diagnosis.decisionDate")
+        }
         DisclosureGroup("Detalhes", isExpanded: $showDetails) {
             if let asOf = r.asOf {
                 LabeledContent("Consultado em", value: DateFormatting.formatPtBR(asOf))

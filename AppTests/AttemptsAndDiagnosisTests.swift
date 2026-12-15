@@ -239,6 +239,50 @@ final class DiagnosisViewModelTests: XCTestCase {
 }
 
 @MainActor
+final class SelectionFocusTests: XCTestCase {
+    func detail(_ id: UUID, cents: Int64, at date: Date, events: [AttemptEventType]) -> AttemptDetail {
+        AttemptDetail(attemptId: id, status: .declined, reasonCode: .insufficientFunds, occurredAt: date, amountCents: cents,
+                      currency: "BRL", walletCategory: "REFEICAO", acceptedCategory: "REFEICAO", merchantId: AFx.merchant,
+                      version: 1, asOf: date, statusSource: .recorded, ruleVersion: "purchase-rules/1",
+                      availableCentsAtDecision: 100, ledgerEntryId: nil, reversalLedgerEntryId: nil, pendingExpiresAt: nil,
+                      events: events.enumerated().map { AttemptEvent(eventId: UUID(), sequence: $0.offset + 1, type: $0.element,
+                                                                     status: .declined, reasonCode: nil, occurredAt: date, recordedAt: date) })
+    }
+
+    /// Mira (MÉDIA): após NEEDS_SELECTION, valor/data/histórico refletem a tentativa ESCOLHIDA.
+    func testSelectingCandidateRefocusesHeaderAndHistory() async {
+        let original = AFx.summary(cents: 8200)
+        let chosenId = UUID()
+        let chosenDate = Fx.now.addingTimeInterval(-3600)
+        let api = MockBeneficiosAPI()
+        api.enqueueAttempt(.success(detail(original.attemptId, cents: 8200, at: Fx.now, events: [.decided])))
+        let diag = FakeDiagnosisAPI()
+        let candidate = DiagnosisCandidate(attemptId: chosenId, occurredAt: chosenDate, amountCents: 8100)
+        diag.enqueue(.success(AFx.answer(.needsSelection, action: .selectAttempt, candidates: [candidate])))
+        diag.enqueue(.success(AFx.answer()))
+        let vm = AttemptsViewModel(api: api, diagnosis: DiagnosisRunner(api: diag, streaming: false), onSessionExpired: {})
+            .makeDetail(for: original)
+        await vm.load()
+        XCTAssertEqual(vm.header?.amountCents, 8200)
+        vm.diagnosis!.ask(); await vm.diagnosis!.waitForCompletion()
+
+        // O detalhe da escolhida demora: enquanto isso, NÃO se mostra o valor/data da original.
+        api.enqueueAttempt(.success(detail(chosenId, cents: 8100, at: chosenDate, events: [.decided, .reversed])))
+        vm.diagnosis!.select(candidate)
+        XCTAssertEqual(vm.subjectId, chosenId)
+        XCTAssertNil(vm.header, "sem dados de outra tentativa durante a troca")
+        while vm.detail?.attemptId != chosenId { await Task.yield() }
+        await vm.diagnosis!.waitForCompletion()
+        XCTAssertEqual(vm.header?.attemptId, chosenId)
+        XCTAssertEqual(vm.header?.amountCents, 8100)
+        XCTAssertEqual(vm.header?.occurredAt, chosenDate)
+        XCTAssertEqual(vm.detail?.events.map(\.type), [.decided, .reversed])
+        XCTAssertEqual(api.recordedAttemptIds, [original.attemptId, chosenId])
+        XCTAssertNil(vm.makeAlternatives, "alternativas seguem a tentativa em foco (saldo, não categoria)")
+    }
+}
+
+@MainActor
 final class CollaboratorCompositionTests: XCTestCase {
     func testCollaboratorGetsAttemptsAndLogoutDropsThem() async {
         let api = MockBeneficiosAPI()
