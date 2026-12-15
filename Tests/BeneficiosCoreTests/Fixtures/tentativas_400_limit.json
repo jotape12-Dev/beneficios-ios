@@ -1,0 +1,15 @@
+{
+  "_meta": {
+    "endpoint": "GET /carteiras/me/tentativas",
+    "status": 400,
+    "contentType": "application/problem+json;charset=UTF-8",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "limit fora de 1..50."
+  },
+  "body": {
+    "detail": "Parâmetros de consulta inválidos",
+    "instance": "/carteiras/me/tentativas",
+    "status": 400,
+    "title": "Bad Request"
+  }
+}

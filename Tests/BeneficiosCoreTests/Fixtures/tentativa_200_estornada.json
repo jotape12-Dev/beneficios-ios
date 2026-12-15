@@ -1,0 +1,48 @@
+{
+  "_meta": {
+    "endpoint": "GET /carteiras/me/tentativas/{id}",
+    "status": 200,
+    "contentType": "application/json",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "DECIDED -> REVERSED com ledger ids."
+  },
+  "body": {
+    "attemptId": "ab5eeaef-2fb5-4eaa-884d-833da70fcb1b",
+    "status": "REVERSED",
+    "reasonCode": null,
+    "occurredAt": "2026-12-15T21:39:57.605952Z",
+    "amountCents": 1500,
+    "currency": "BRL",
+    "walletCategory": "REFEICAO",
+    "acceptedCategory": "REFEICAO",
+    "merchantId": "00000000-0000-0000-0000-000000000003",
+    "version": 2,
+    "asOf": "2026-12-15T21:40:21.764027Z",
+    "statusSource": "RECORDED",
+    "ruleVersion": "purchase-rules/1",
+    "availableCentsAtDecision": null,
+    "ledgerEntryId": 2,
+    "reversalLedgerEntryId": 8,
+    "pendingExpiresAt": null,
+    "events": [
+      {
+        "eventId": "f77818b8-2cc9-425c-a056-008a8ac456f0",
+        "sequence": 1,
+        "type": "DECIDED",
+        "status": "APPROVED",
+        "reasonCode": null,
+        "occurredAt": "2026-12-15T21:39:57.605952Z",
+        "recordedAt": "2026-12-15T21:39:57.622724Z"
+      },
+      {
+        "eventId": "4bc59ce2-31cd-44c9-8e00-0b67ffe090d7",
+        "sequence": 2,
+        "type": "REVERSED",
+        "status": "REVERSED",
+        "reasonCode": null,
+        "occurredAt": "2026-12-15T21:40:00.226198Z",
+        "recordedAt": "2026-12-15T21:40:00.237168Z"
+      }
+    ]
+  }
+}

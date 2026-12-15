@@ -1,0 +1,14 @@
+{
+  "_meta": {
+    "endpoint": "GET /carteiras/me/tentativas",
+    "status": 200,
+    "contentType": "application/json",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "Colaborador sem tentativas."
+  },
+  "body": {
+    "asOf": "2026-12-15T21:40:21.788494Z",
+    "items": [],
+    "nextCursor": null
+  }
+}

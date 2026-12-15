@@ -1,0 +1,15 @@
+{
+  "_meta": {
+    "endpoint": "POST /compras/{id}/confirmar",
+    "status": 423,
+    "contentType": "application/problem+json;charset=UTF-8",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "Tentativas esgotadas."
+  },
+  "body": {
+    "detail": "Confirmação esgotada",
+    "instance": "/compras/2cb9559e-d515-46dd-9bbb-983390cf23ce/confirmar",
+    "status": 423,
+    "title": "Locked"
+  }
+}

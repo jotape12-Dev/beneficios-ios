@@ -1,0 +1,39 @@
+{
+  "_meta": {
+    "endpoint": "GET /carteiras/me/tentativas/{id}",
+    "status": 200,
+    "contentType": "application/json",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "Recusa com availableCentsAtDecision."
+  },
+  "body": {
+    "attemptId": "f26b77b7-d924-4559-9768-30a600b7ff1e",
+    "status": "DECLINED",
+    "reasonCode": "INSUFFICIENT_FUNDS",
+    "occurredAt": "2026-12-15T21:39:57.635039Z",
+    "amountCents": 90000,
+    "currency": "BRL",
+    "walletCategory": "REFEICAO",
+    "acceptedCategory": "REFEICAO",
+    "merchantId": "00000000-0000-0000-0000-000000000003",
+    "version": 1,
+    "asOf": "2026-12-15T21:40:21.752287Z",
+    "statusSource": "RECORDED",
+    "ruleVersion": "purchase-rules/1",
+    "availableCentsAtDecision": 58500,
+    "ledgerEntryId": null,
+    "reversalLedgerEntryId": null,
+    "pendingExpiresAt": null,
+    "events": [
+      {
+        "eventId": "eb50ff23-b5aa-43f6-9602-4bb0048e4767",
+        "sequence": 1,
+        "type": "DECIDED",
+        "status": "DECLINED",
+        "reasonCode": "INSUFFICIENT_FUNDS",
+        "occurredAt": "2026-12-15T21:39:57.635039Z",
+        "recordedAt": "2026-12-15T21:39:57.648046Z"
+      }
+    ]
+  }
+}

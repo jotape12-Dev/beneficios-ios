@@ -1,0 +1,15 @@
+{
+  "_meta": {
+    "endpoint": "POST /auth/refresh",
+    "status": 401,
+    "contentType": "application/problem+json;charset=UTF-8",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "Reapresentar refresh já usado: 401 e família revogada."
+  },
+  "body": {
+    "detail": "Refresh token inválido ou expirado",
+    "instance": "/auth/refresh",
+    "status": 401,
+    "title": "Unauthorized"
+  }
+}

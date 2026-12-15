@@ -1,0 +1,75 @@
+{
+  "_meta": {
+    "endpoint": "GET /carteiras/me/tentativas/{id}",
+    "status": 200,
+    "contentType": "application/json",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "3 CONFIRMATION_FAILED -> EXHAUSTED."
+  },
+  "body": {
+    "attemptId": "60913208-0030-4de1-b7cb-d9660b9e2577",
+    "status": "EXHAUSTED",
+    "reasonCode": "CONFIRMATION_ATTEMPTS_EXHAUSTED",
+    "occurredAt": "2026-12-15T21:40:00.097109Z",
+    "amountCents": 20000,
+    "currency": "BRL",
+    "walletCategory": "REFEICAO",
+    "acceptedCategory": "REFEICAO",
+    "merchantId": "00000000-0000-0000-0000-000000000003",
+    "version": 5,
+    "asOf": "2026-12-15T21:40:21.771726Z",
+    "statusSource": "RECORDED",
+    "ruleVersion": "purchase-rules/1",
+    "availableCentsAtDecision": null,
+    "ledgerEntryId": null,
+    "reversalLedgerEntryId": null,
+    "pendingExpiresAt": "2026-12-15T21:40:20.097109Z",
+    "events": [
+      {
+        "eventId": "b87171c2-044b-4172-9fb6-289a9448f89e",
+        "sequence": 1,
+        "type": "PENDING_CREATED",
+        "status": "PENDING_CONFIRMATION",
+        "reasonCode": null,
+        "occurredAt": "2026-12-15T21:40:00.097109Z",
+        "recordedAt": "2026-12-15T21:40:00.114321Z"
+      },
+      {
+        "eventId": "eddd7874-8215-4b4c-a855-5e545189647d",
+        "sequence": 2,
+        "type": "CONFIRMATION_FAILED",
+        "status": "PENDING_CONFIRMATION",
+        "reasonCode": "CONFIRMATION_CODE_INVALID",
+        "occurredAt": "2026-12-15T21:40:00.119848Z",
+        "recordedAt": "2026-12-15T21:40:00.132442Z"
+      },
+      {
+        "eventId": "39981064-9e01-44fc-81b1-2323f9f39d49",
+        "sequence": 3,
+        "type": "CONFIRMATION_FAILED",
+        "status": "PENDING_CONFIRMATION",
+        "reasonCode": "CONFIRMATION_CODE_INVALID",
+        "occurredAt": "2026-12-15T21:40:00.137253Z",
+        "recordedAt": "2026-12-15T21:40:00.149807Z"
+      },
+      {
+        "eventId": "67b8115a-1128-42b2-9fec-fe7ef2ee2bf1",
+        "sequence": 4,
+        "type": "CONFIRMATION_FAILED",
+        "status": "PENDING_CONFIRMATION",
+        "reasonCode": "CONFIRMATION_CODE_INVALID",
+        "occurredAt": "2026-12-15T21:40:00.153336Z",
+        "recordedAt": "2026-12-15T21:40:00.164988Z"
+      },
+      {
+        "eventId": "b16e7b36-5a32-4b90-a873-9fb2ed80d364",
+        "sequence": 5,
+        "type": "EXHAUSTED",
+        "status": "EXHAUSTED",
+        "reasonCode": "CONFIRMATION_ATTEMPTS_EXHAUSTED",
+        "occurredAt": "2026-12-15T21:40:00.153336Z",
+        "recordedAt": "2026-12-15T21:40:00.167711Z"
+      }
+    ]
+  }
+}

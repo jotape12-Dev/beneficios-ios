@@ -36,3 +36,40 @@
 | `auth_401_token_ausente.json` | `GET /carteiras/me/saldo` | `401` | `application/problem+json;charset=UTF-8` | — | Filtro Spring Security (sem instance, sem type). |
 | `auth_401_token_expirado.json` | `GET /carteiras/me/saldo` | `401` | `application/problem+json;charset=UTF-8` | — | JWT HS256 expirado há 10s (clockSkew=0; filtro sem instance, sem type). |
 | `auth_403_perfil_errado.json` | `GET /carteiras/me/saldo` | `403` | `application/problem+json;charset=UTF-8` | — | RH tentando rota de COLABORADOR (filtro sem instance, sem type). |
+
+
+## M7 — inteligência (beneficios-api f73fd24, captura local)
+
+Capturadas por `scripts/capture-java-fixtures.py` contra a API **local** (`SPRING_PROFILES_ACTIVE=local`, seed fictício,
+`COMPRA_OTP_TTL=PT20S` para projetar expiração, segredos aleatórios descartados, Postgres efêmero). `accessToken`,
+`refreshToken` e o OTP (`codigo`) são substituídos por `<redacted>` antes de gravar; o script aborta se algum valor real
+aparecer no arquivo e `IntelligenceAPITests.testFixturesNeverContainSecrets` verifica de novo. Ids/datas são dessa execução.
+
+| Arquivo | Endpoint | Status | Content-Type | Notas |
+|---|---|---|---|---|
+| `login_200_com_refresh.json` | `POST /auth/login` | `200` | `application/json` | Login com refreshToken/refreshExpiresAt (tokens <redacted>). |
+| `refresh_200.json` | `POST /auth/refresh` | `200` | `application/json` | Rotação: par novo (tokens <redacted>). |
+| `refresh_401_reuso.json` | `POST /auth/refresh` | `401` | `application/problem+json;charset=UTF-8` | Reapresentar refresh já usado: 401 e família revogada. |
+| `compra_202.json` | `POST /compras` | `202` | `application/json` | Pendente de OTP (valor >= limite); sem débito. |
+| `compra_202_replay.json` | `POST /compras` | `202` | `application/json` | Replay idêntico da mesma Idempotency-Key pendente. |
+| `confirmacoes_200.json` | `GET /carteiras/me/confirmacoes` | `200` | `application/json` | Lista do colaborador; codigo <redacted> (a API devolve o OTP em claro). |
+| `confirmar_401_codigo.json` | `POST /compras/{id}/confirmar` | `401` | `application/problem+json;charset=UTF-8` | OTP incorreto (401 do DOMÍNIO, com instance): conta tentativa; não é sessão. |
+| `confirmar_401_sessao.json` | `POST /compras/{id}/confirmar` | `401` | `application/problem+json;charset=UTF-8` | Sem Bearer: 401 do filtro de segurança na MESMA rota (sem instance). |
+| `confirmar_422_saldo.json` | `POST /compras/{id}/confirmar` | `422` | `application/problem+json;charset=UTF-8` | Saldo insuficiente na confirmação: não consome tentativa; pendência segue PENDENTE. |
+| `confirmar_201.json` | `POST /compras/{id}/confirmar` | `201` | `application/json` | Confirmação: débito único. |
+| `confirmar_409_usada.json` | `POST /compras/{id}/confirmar` | `409` | `application/problem+json;charset=UTF-8` | Pendência já utilizada. |
+| `confirmar_423.json` | `POST /compras/{id}/confirmar` | `423` | `application/problem+json;charset=UTF-8` | Tentativas esgotadas. |
+| `confirmar_409_expirada.json` | `POST /compras/{id}/confirmar` | `409` | `application/problem+json;charset=UTF-8` | Pendência expirada (TTL curto do ambiente de captura). |
+| `tentativas_200.json` | `GET /carteiras/me/tentativas` | `200` | `application/json` | Lista com REVERSED, DECLINED (saldo e categoria), APPROVED, EXHAUSTED e EXPIRED projetado. |
+| `tentativas_200_pagina.json` | `GET /carteiras/me/tentativas` | `200` | `application/json` | Página com nextCursor opaco. |
+| `tentativas_200_vazia.json` | `GET /carteiras/me/tentativas` | `200` | `application/json` | Colaborador sem tentativas. |
+| `tentativa_200_recusa_saldo.json` | `GET /carteiras/me/tentativas/{id}` | `200` | `application/json` | Recusa com availableCentsAtDecision. |
+| `tentativa_200_recusa_categoria.json` | `GET /carteiras/me/tentativas/{id}` | `200` | `application/json` | Recusa de categoria. |
+| `tentativa_200_estornada.json` | `GET /carteiras/me/tentativas/{id}` | `200` | `application/json` | DECIDED -> REVERSED com ledger ids. |
+| `tentativa_200_esgotada.json` | `GET /carteiras/me/tentativas/{id}` | `200` | `application/json` | 3 CONFIRMATION_FAILED -> EXHAUSTED. |
+| `tentativa_200_expirada_projetada.json` | `GET /carteiras/me/tentativas/{id}` | `200` | `application/json` | statusSource PROJECTED_EXPIRY (sem escrita). |
+| `tentativa_200_pendente_falhas.json` | `GET /carteiras/me/tentativas/{id}` | `200` | `application/json` | PENDING_CONFIRMATION com reasonCode null; motivos em events (CONFIRMATION_FAILED, CONFIRMATION_DECLINED). |
+| `tentativa_404.json` | `GET /carteiras/me/tentativas/{id}` | `404` | `application/problem+json;charset=UTF-8` | Tentativa de OUTRO titular: mesmo 404 de ausente. |
+| `tentativas_403_perfil.json` | `GET /carteiras/me/tentativas` | `403` | `application/problem+json;charset=UTF-8` | ESTABELECIMENTO não lê tentativas. |
+| `tentativas_400_limit.json` | `GET /carteiras/me/tentativas` | `400` | `application/problem+json;charset=UTF-8` | limit fora de 1..50. |
+| `tentativas_401.json` | `GET /carteiras/me/tentativas` | `401` | `application/problem+json;charset=UTF-8` | Sem Bearer. |

@@ -1,0 +1,15 @@
+{
+  "_meta": {
+    "endpoint": "GET /carteiras/me/tentativas/{id}",
+    "status": 404,
+    "contentType": "application/problem+json;charset=UTF-8",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "Tentativa de OUTRO titular: mesmo 404 de ausente."
+  },
+  "body": {
+    "detail": "Tentativa não encontrada",
+    "instance": "/carteiras/me/tentativas/f2b66aa6-d40a-4c10-b938-55a7785dcabe",
+    "status": 404,
+    "title": "Not Found"
+  }
+}

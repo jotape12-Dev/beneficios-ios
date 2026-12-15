@@ -1,0 +1,39 @@
+{
+  "_meta": {
+    "endpoint": "GET /carteiras/me/tentativas",
+    "status": 200,
+    "contentType": "application/json",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "Página com nextCursor opaco."
+  },
+  "body": {
+    "asOf": "2026-12-15T21:40:21.795180Z",
+    "items": [
+      {
+        "attemptId": "f2b66aa6-d40a-4c10-b938-55a7785dcabe",
+        "status": "EXPIRED",
+        "reasonCode": "CONFIRMATION_EXPIRED",
+        "occurredAt": "2026-12-15T21:40:00.195942Z",
+        "amountCents": 20000,
+        "currency": "BRL",
+        "walletCategory": "REFEICAO",
+        "acceptedCategory": "REFEICAO",
+        "merchantId": "00000000-0000-0000-0000-000000000003",
+        "version": 1
+      },
+      {
+        "attemptId": "60913208-0030-4de1-b7cb-d9660b9e2577",
+        "status": "EXHAUSTED",
+        "reasonCode": "CONFIRMATION_ATTEMPTS_EXHAUSTED",
+        "occurredAt": "2026-12-15T21:40:00.097109Z",
+        "amountCents": 20000,
+        "currency": "BRL",
+        "walletCategory": "REFEICAO",
+        "acceptedCategory": "REFEICAO",
+        "merchantId": "00000000-0000-0000-0000-000000000003",
+        "version": 5
+      }
+    ],
+    "nextCursor": "djE6MTc5NzM3MDgwMDA5NzEwOTo2MDkxMzIwOC0wMDMwLTRkZTEtYjdjYi1kOTY2MGI5ZTI1Nzc"
+  }
+}

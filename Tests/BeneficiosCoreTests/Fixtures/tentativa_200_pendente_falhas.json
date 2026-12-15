@@ -1,0 +1,57 @@
+{
+  "_meta": {
+    "endpoint": "GET /carteiras/me/tentativas/{id}",
+    "status": 200,
+    "contentType": "application/json",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "PENDING_CONFIRMATION com reasonCode null; motivos em events (CONFIRMATION_FAILED, CONFIRMATION_DECLINED)."
+  },
+  "body": {
+    "attemptId": "d10d7518-b58e-4b94-8673-98734d42d61e",
+    "status": "PENDING_CONFIRMATION",
+    "reasonCode": null,
+    "occurredAt": "2026-12-15T21:39:59.880282Z",
+    "amountCents": 20000,
+    "currency": "BRL",
+    "walletCategory": "REFEICAO",
+    "acceptedCategory": "REFEICAO",
+    "merchantId": "00000000-0000-0000-0000-000000000003",
+    "version": 3,
+    "asOf": "2026-12-15T21:40:00.031457Z",
+    "statusSource": "RECORDED",
+    "ruleVersion": "purchase-rules/1",
+    "availableCentsAtDecision": null,
+    "ledgerEntryId": null,
+    "reversalLedgerEntryId": null,
+    "pendingExpiresAt": "2026-12-15T21:40:19.880282Z",
+    "events": [
+      {
+        "eventId": "b6772179-b4db-4929-ad5a-81efdd56a571",
+        "sequence": 1,
+        "type": "PENDING_CREATED",
+        "status": "PENDING_CONFIRMATION",
+        "reasonCode": null,
+        "occurredAt": "2026-12-15T21:39:59.880282Z",
+        "recordedAt": "2026-12-15T21:39:59.893362Z"
+      },
+      {
+        "eventId": "34b2ad01-c574-4cc2-af72-e67ed6e6f000",
+        "sequence": 2,
+        "type": "CONFIRMATION_FAILED",
+        "status": "PENDING_CONFIRMATION",
+        "reasonCode": "CONFIRMATION_CODE_INVALID",
+        "occurredAt": "2026-12-15T21:39:59.924401Z",
+        "recordedAt": "2026-12-15T21:39:59.939527Z"
+      },
+      {
+        "eventId": "0ac6f68e-14be-4046-b360-a643d2840d09",
+        "sequence": 3,
+        "type": "CONFIRMATION_DECLINED",
+        "status": "DECLINED",
+        "reasonCode": "INSUFFICIENT_FUNDS",
+        "occurredAt": "2026-12-15T21:39:59.990875Z",
+        "recordedAt": "2026-12-15T21:40:00.010173Z"
+      }
+    ]
+  }
+}

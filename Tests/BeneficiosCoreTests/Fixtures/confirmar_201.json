@@ -1,0 +1,15 @@
+{
+  "_meta": {
+    "endpoint": "POST /compras/{id}/confirmar",
+    "status": 201,
+    "contentType": "application/json",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "Confirmação: débito único."
+  },
+  "body": {
+    "lancamentoId": 6,
+    "carteiraId": "10000000-0000-0000-0000-000000000001",
+    "valorCentavos": 20000,
+    "criadoEm": "2026-12-15T21:40:00.063900Z"
+  }
+}
