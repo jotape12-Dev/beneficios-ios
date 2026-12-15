@@ -31,7 +31,7 @@ Decisões relevantes:
 - **Dinheiro** é `Int64` em centavos; sem `Double`/`Float`. `Money.format` é manual (sem `Locale`, espaço comum em vez de NBSP; a UI não deve comparar com `NumberFormatter`).
 - **`Money.parse` (regra fechada)**: vírgula é o separador decimal; ponto só como milhar (grupos de exatamente 3 dígitos, primeiro grupo de 1–3 dígitos sem zero à esquerda: `1.234,56`); ponto decimal só com 1–2 dígitos e sem vírgula (`10.50`); ponto + exatamente 3 dígitos sem vírgula (`1.000`, `0.001`) é **ambíguo e rejeitado**; zero à esquerda, > 2 casas, valor ≤ 0, vazio e overflow retornam `nil`.
 - **Sessão**: token e expiração no Keychain (`WhenUnlockedThisDeviceOnly`). O perfil vem do claim `perfil` do JWT decodificado **sem validar assinatura**: serve só para rotear a tela; a autorização é do backend. Sem refresh.
-- **Rede**: `URLSessionConfiguration.ephemeral` (sem cache em disco nem cookies), timeout 30 s (o lock timeout do backend é 5 s e o 503 precisa chegar limpo). Nada de token/senha em log; `Session` redige o token ao imprimir.
+- **Rede**: `URLSessionConfiguration.ephemeral` (sem cache em disco nem cookies), timeout 30 s por requisição e 60 s por recurso (o lock timeout do backend é 5 s e o 503 precisa chegar limpo). Nada de token/senha em log; `Session` redige o token ao imprimir.
 - **Datas**: o backend emite 0 a 9 dígitos de fração; decoder próprio.
 - **Erros**: `ProblemDetail` com todos os campos opcionais (o backend não envia `type`). 401 no login = credenciais inválidas; 401 nas demais rotas = sessão expirada; 503 = tente novamente com a **mesma** chave; 422 de compra tem mensagem única (o backend usa o mesmo `detail` para saldo e categoria).
 - **Idempotência**: a chave nasce na primeira tentativa e é reutilizada após 503, rede/timeout, 500/502/504 e resposta ilegível; nova após 2xx, mudança de carteira/valor ou erro definitivo. `reset()` (logout/401) libera a tentativa em voo; um envio antigo que terminar depois é descartado (`superseded`). `alreadyInFlight` e `superseded` são no-op para a UI.
@@ -51,7 +51,7 @@ O `carteiraId` não é pesquisável: o colaborador o vê na própria tela e o es
 ```bash
 xcodegen generate
 xcodebuild test -project BeneficiosApp.xcodeproj -scheme BeneficiosApp \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro'   # ou qualquer simulador iPhone disponível
 ```
 
 - O scheme roda `BeneficiosCoreTests` e `AppTests` no simulador. Os testes de Keychain precisam do simulador e de assinatura ad-hoc (não passe `CODE_SIGNING_ALLOWED=NO`).
@@ -61,13 +61,14 @@ xcodebuild test -project BeneficiosApp.xcodeproj -scheme BeneficiosApp \
 
 ## CI
 
-GitHub Actions, runner `macos-26`, Xcode 26.6, simulador iOS 26.5 (iPhone 17 Pro), XcodeGen 2.49.1. Publica o log completo e o `.xcresult` como artefato. Código compatível com iOS 17.0 e sem APIs do Xcode 27.
+GitHub Actions, runner `macos-26`, Xcode 26.6, XcodeGen 2.49.1 (zip verificado por SHA-256). O simulador é resolvido dinamicamente por UDID em `scripts/ci-test.sh` (iPhone do runtime iOS mais novo disponível, boot explícito, uma repetição se o destino não for encontrado); versões de Xcode e runtimes são registradas no log. Publica o log completo e o `.xcresult` como artefato. Código compatível com iOS 17.0 e sem APIs do Xcode 27.
 
 ## Limites honestos
 
 - Sem refresh nem revogação de JWT; sessão expira e volta ao login.
 - Histórico de compras do estabelecimento existe só na sessão (a API não lista compras); é perdido ao sair/reabrir.
 - Se o resultado de uma compra for incerto (ex.: 503) e o usuário **mudar o valor e depois voltar ao original**, a chave é nova e pode haver compra duplicada real.
+- Se `reset()` (logout/401) ocorrer com uma compra em voo, o resultado desse envio é descartado (`superseded`): **a compra pode ter sido efetivada no servidor** sem aparecer no histórico da sessão.
 - O app não distingue um replay idempotente da primeira execução (a resposta é idêntica).
 - Sem QR/scanner; sem teste em dispositivo real; sem auditoria completa de VoiceOver (só rótulos básicos).
 - Os testes unitários provam o cliente contra respostas gravadas, não contra o backend vivo.
@@ -75,6 +76,6 @@ GitHub Actions, runner `macos-26`, Xcode 26.6, simulador iOS 26.5 (iPhone 17 Pro
 
 ## Prints
 
-Prints da UI ficam em `docs/screenshots/` (capturados pela Vitral/Prova). _Placeholder: ainda não adicionados._
+Prints da UI ficam em `docs/screenshots/` (capturados pela Vitral/Prova). _Placeholder: seguem pendentes até a Prova entregar as imagens._
 
 Fluxo e textos de erro das telas: [docs/UI.md](docs/UI.md).
