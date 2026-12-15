@@ -102,7 +102,6 @@ struct AttemptDetailView: View {
                             .accessibilityIdentifier("attempt.reason")
                     }
                 }
-                .accessibilityIdentifier("attempt.header.\(h.attemptId.uuidString.lowercased())")
                 if h.status == .pendingConfirmation {
                     Section {
                         Label("Esta compra aguarda confirmação no fluxo oficial com o estabelecimento. Nada foi debitado.",

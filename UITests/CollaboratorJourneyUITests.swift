@@ -30,15 +30,35 @@ final class CollaboratorJourneyUITests: XCTestCase {
     private func login() {
         let user = app.textFields["login.username"]
         XCTAssertTrue(user.waitForExistence(timeout: 15))
-        user.tap(); user.typeText("colaborador.demo@example.invalid")
-        let pass = app.secureTextFields["login.password"]
-        pass.tap(); pass.typeText("password")
+        replaceText(in: user, with: "colaborador.demo@example.invalid", placeholder: "Usuário")
+        replaceText(in: app.secureTextFields["login.password"], with: "password", placeholder: "Senha")
         app.buttons["login.submit"].tap()
+        dismissSavePasswordSheet()
         XCTAssertTrue(app.buttons["collaborator.attempts"].waitForExistence(timeout: 15))
     }
 
+    /// Toca no fim do campo (cursor no fim) e apaga o que houver antes de digitar.
+    private func replaceText(in field: XCUIElement, with text: String, placeholder: String) {
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        if let current = field.value as? String, !current.isEmpty, current != placeholder {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
+        }
+        field.typeText(text)
+    }
+
+    /// O iOS oferece "Save Password?" após o login (folha do sistema, não do app): dispensar.
+    private func dismissSavePasswordSheet(timeout: TimeInterval = 3) {
+        for candidate in [app.buttons["Not Now"], app.buttons["Agora Não"],
+                          XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Not Now"]] {
+            if candidate.waitForExistence(timeout: timeout) { candidate.tap(); return }
+        }
+    }
+
     private func openAttempts() {
-        app.buttons["collaborator.attempts"].tap()
+        let entry = app.buttons["collaborator.attempts"]
+        let deadline = Date().addingTimeInterval(15)
+        while !entry.isHittable && Date() < deadline { dismissSavePasswordSheet(timeout: 1) }
+        entry.tap()
         XCTAssertTrue(app.buttons["attempts.ask"].waitForExistence(timeout: 15))
     }
 
@@ -57,14 +77,16 @@ final class CollaboratorJourneyUITests: XCTestCase {
         let declined = row(labelPrefix: "Recusada, R$ 82,00")
         XCTAssertTrue(declined.waitForExistence(timeout: 10))
         declined.tap()
-        XCTAssertTrue(app.staticTexts["Recusada"].waitForExistence(timeout: 10))
+        let status = app.descendants(matching: .any)["attempt.status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        XCTAssertTrue(status.label.contains("Recusada"), status.label)
         let ask = app.buttons["diagnosis.ask"]
         scrollTo(ask); ask.tap()
         let message = app.staticTexts["diagnosis.message"]
         XCTAssertTrue(message.waitForExistence(timeout: 20))
         XCTAssertTrue(message.label.contains("recusada"), message.label)
-        XCTAssertTrue(app.staticTexts["diagnosis.nextStep"].exists || app.otherElements["diagnosis.nextStep"].exists
-                      || app.descendants(matching: .any)["diagnosis.nextStep"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["diagnosis.nextStep"].exists, "próximo passo")
+        XCTAssertTrue(app.descendants(matching: .any)["diagnosis.decisionDate"].exists, "data da decisão")
         capture("recusa")
     }
 
@@ -148,6 +170,9 @@ final class CollaboratorJourneyUITests: XCTestCase {
         let ask = app.buttons["diagnosis.ask"]
         XCTAssertTrue(ask.waitForExistence(timeout: 10)); scrollTo(ask); ask.tap()
         XCTAssertTrue(app.staticTexts["diagnosis.message"].waitForExistence(timeout: 20))
+        while !app.buttons["root.logout"].exists, app.navigationBars.buttons.element(boundBy: 0).exists {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
         app.buttons["root.logout"].tap()
         XCTAssertTrue(app.textFields["login.username"].waitForExistence(timeout: 10))
         login()
