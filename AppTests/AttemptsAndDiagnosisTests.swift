@@ -281,6 +281,40 @@ final class SelectionFocusTests: XCTestCase {
         XCTAssertNil(vm.makeAlternatives, "alternativas seguem a tentativa em foco (saldo, não categoria)")
     }
 
+    /// Mira IOS-M7-5: na pergunta geral, editar valor/data depois de escolher (e a consulta falhar) volta a valer.
+    func testEditingFiltersAfterSelectionClearsChosenCandidate() async {
+        let chosenId = UUID()
+        let candidate = DiagnosisCandidate(attemptId: chosenId, occurredAt: Fx.now, amountCents: 8100)
+        let diag = FakeDiagnosisAPI()
+        diag.enqueue(.success(AFx.answer(.needsSelection, action: .selectAttempt, candidates: [candidate])))
+        diag.enqueue(.failure(DiagnosisError.network))
+        diag.enqueue(.success(AFx.answer()))
+        let general = AttemptsViewModel(api: MockBeneficiosAPI(), diagnosis: DiagnosisRunner(api: diag, streaming: false),
+                                        onSessionExpired: {}).makeGeneralDiagnosis()!
+        general.amountInput = "81,00"
+        general.ask(); await general.waitForCompletion()
+        general.select(candidate); await general.waitForCompletion()
+        guard case .failed = general.state else { return XCTFail("\(general.state)") }
+        XCTAssertEqual(general.selectedCandidate, candidate)
+
+        general.amountInput = "abc"
+        XCTAssertNil(general.selectedCandidate, "valor editado descarta a escolha")
+        general.ask()
+        XCTAssertNotNil(general.questionError, "valor inválido é validado, não ignorado")
+        XCTAssertEqual(diag.requests.count, 2)
+
+        general.amountInput = "82,00"
+        general.ask(); await general.waitForCompletion()
+        guard case .filters(_, let cents)? = diag.requests.last?.selector else { return XCTFail("deveria usar filtros") }
+        XCTAssertEqual(cents, 8200)
+
+        // Data também descarta a escolha.
+        general.select(candidate)
+        general.cancel()
+        general.date = Fx.now.addingTimeInterval(-86_400)
+        XCTAssertNil(general.selectedCandidate)
+    }
+
     /// Mira IOS-M7-1: depois da escolha, "Perguntar de novo" é sobre a ESCOLHIDA (pedidos A, B, B — nunca A, B, A).
     func testAskAgainAfterSelectionTargetsChosenAttempt() async {
         let original = AFx.summary(cents: 8200)

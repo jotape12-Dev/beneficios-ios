@@ -224,8 +224,9 @@ final class DiagnosisViewModel {
     private(set) var questionError: String?
 
     /// Pergunta livre: valor (texto pt-BR) e data opcionais viram `filters` (data no fuso do serviço).
-    var amountInput = ""
-    var date = Date()
+    /// Editar valor/data descarta a escolha anterior: a próxima pergunta volta a usar (e validar) os filtros.
+    var amountInput = "" { didSet { if amountInput != oldValue { selectedCandidate = nil } } }
+    var date = Date() { didSet { if date != oldValue { selectedCandidate = nil } } }
     /// Candidato escolhido em NEEDS_SELECTION: a tela mostra o valor/data DELE.
     private(set) var selectedCandidate: DiagnosisCandidate?
 
