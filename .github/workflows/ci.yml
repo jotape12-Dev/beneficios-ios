@@ -1,0 +1,35 @@
+name: iOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Runner fixado: macos-26 com Xcode 26.6 e simulador iOS 26.5 (iPhone 17 Pro),
+# conforme runner-images. O código deve compilar com Xcode 26.6 (sem APIs do Xcode 27).
+jobs:
+  test:
+    name: Core + App (xcodebuild, simulador)
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Selecionar Xcode 26.6
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+          xcodebuild -version
+          swift --version
+      - name: Checar ATS/https do Release
+        run: scripts/check-ats.sh
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+      - name: Gerar projeto
+        run: xcodegen generate
+      - name: Testes (Core + App, simulador)
+        run: |
+          set -o pipefail
+          xcodebuild test -project BeneficiosApp.xcodeproj -scheme BeneficiosApp \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5' | tail -60
