@@ -1,7 +1,8 @@
 # Checkpoint M7 iOS — Agente Trilho
 
-Branch `feat/intelligence` (clone `beneficios-ios-trilho`, sem push). Base `65bacd4`. Estado: **pronto para revisão
-(Mira) e QA independente (Prova)** — não autoaprovado.
+Branch `feat/intelligence` (clone `beneficios-ios-trilho`, sem push). Base `65bacd4`. Estado: revisão da Mira
+**aprovada em `73bff5a`** (IOS-M7-5 corrigido em `62ca123`); QA da Prova **aprovado funcionalmente em `62ca123`**;
+defeitos de TESTE apontados pelo QA corrigidos no commit seguinte a este texto (ver "QA").
 
 ## Commits
 - Núcleo: `56fa40f` `443d06a` `cfb094e`; (a) `c09f3a4` `0d9e3ce`; (b) `f6d191a` `4f105d5`; WIP UI `1635275` `b6af2d8`.
@@ -12,7 +13,22 @@ Branch `feat/intelligence` (clone `beneficios-ios-trilho`, sem push). Base `65ba
 - `0720eee` "Perguntar sobre uma compra" (sem tentativa definida; valor/data => `filters`) + alvo XCUITest.
 - `bb10cfa` `59f6a95` XCUITest estável; correção de Dynamic Type de acessibilidade em Alternativas.
 
-## Verificação (em `59f6a95`)
+- `73bff5a` Mira M7: "Perguntar de novo" segue a escolhida; "cerca de N m"; toque duplo na localização.
+- `62ca123` Mira IOS-M7-5: editar valor/data descarta a escolha (pergunta geral).
+
+## QA (Prova @62ca123) — defeitos de teste
+- `testPendingHasNoCodeEntry` (meu): rola até `attempt.pendingNotice` (lista preguiçosa em AXL).
+- Os testes `testLogoutAndSwitchUser…` e `testIOSM75…` são da Prova (`beneficios-ios-prova-m7-*`, não editados por mim).
+  Criei equivalentes na minha suíte: `testLogoutAndSwitchUserLeavesNoDiagnosis` (colaborador -> RH -> colaborador) e
+  `testEditingAmountAfterCancelledSelectionUsesNewAmount` (IOS-M7-5 no fluxo real: os filtros só reaparecem em
+  idle/falha; cancelar a consulta da escolhida fica determinístico com `BENEFICIOS_UITEST_DIAGNOSIS_DELAY_MS`, gancho
+  **só Debug** — ausente do binário Release, conferido com `strings`).
+- Causa da falha em AXL na troca de usuário: campo truncado faz o toque pôr o cursor no meio; sobrava resto do usuário
+  anterior ("…invalidid" => 401). `replaceText` repete a limpeza até esvaziar.
+- Rodadas (stack própria, dataset `trilhom7b`): escuro/AXL 8/8 passaram (após correção); claro/padrão 7 passaram e a
+  pendência foi pulada (TTL de 5 min do seed vencido naquela rodada). `xcodebuild test` 226/0; Release compila.
+
+## Verificação (em `59f6a95`, histórico)
 - `xcodebuild test` scheme `BeneficiosApp`, iPhone 17 Pro iOS 26.5: **222 passaram, 0 falhas, 0 pulados** (App + Core).
 - `swift test`: 129, 1 skip (Keychain sem entitlement), 0 falhas. `scripts/check-ats.sh`: OK.
 - XCUITest (scheme `BeneficiosUITests`, separado, exige stack local) contra beneficios-api `f73fd24` +

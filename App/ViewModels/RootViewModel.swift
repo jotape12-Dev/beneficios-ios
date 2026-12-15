@@ -63,8 +63,15 @@ final class RootViewModel {
         let intelligence = APIConfiguration.diagnosisBaseURL(infoDictionary: info).map {
             AuthenticatedDiagnosisAPI.live(baseURL: $0, sessions: api.sessions)
         }
+        var diagnosisAPI: (any DiagnosisAPI)? = intelligence
+        #if DEBUG
+        // Só XCUITest: atraso para exercitar "Cancelar" de forma determinística (modo regras responde em ms).
+        if let ms = env["BENEFICIOS_UITEST_DIAGNOSIS_DELAY_MS"].flatMap(UInt64.init), ms > 0, let inner = diagnosisAPI {
+            diagnosisAPI = UITestDelayedDiagnosisAPI(base: inner, delayNanoseconds: ms * 1_000_000)
+        }
+        #endif
         return .success(RootViewModel(api: api, sessionStore: store, sessionManager: api.sessions, sessionAPI: auth,
-                                      diagnosis: intelligence.map { DiagnosisRunner(api: $0) }, merchants: intelligence))
+                                      diagnosis: diagnosisAPI.map { DiagnosisRunner(api: $0) }, merchants: intelligence))
     }
 
     func buildRoleModels() {
@@ -102,3 +109,36 @@ final class RootViewModel {
         login.password = ""
     }
 }
+
+#if DEBUG
+/// Só Debug/XCUITest: atrasa cada consulta de diagnóstico (cancelável) antes de delegar ao serviço real.
+struct UITestDelayedDiagnosisAPI: DiagnosisAPI {
+    let base: any DiagnosisAPI
+    let delayNanoseconds: UInt64
+
+    func diagnose(_ request: DiagnosisRequest) async throws -> DiagnosisResponse {
+        try await Task.sleep(nanoseconds: delayNanoseconds)
+        return try await base.diagnose(request)
+    }
+
+    func diagnoseStream(_ request: DiagnosisRequest) -> AsyncThrowingStream<DiagnosisStreamEvent, Error> {
+        let base = self.base, delay = delayNanoseconds
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    try await Task.sleep(nanoseconds: delay)
+                    for try await event in base.diagnoseStream(request) { continuation.yield(event) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    func candidateAttempts(_ query: AttemptQuery) async throws -> DiagnosisAttemptsPage {
+        try await base.candidateAttempts(query)
+    }
+}
+#endif

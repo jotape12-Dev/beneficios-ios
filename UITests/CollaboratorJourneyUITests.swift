@@ -40,12 +40,47 @@ final class CollaboratorJourneyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["collaborator.attempts"].waitForExistence(timeout: 15))
     }
 
+    /// Rola a lista preguiçosa até o elemento existir (texto grande empurra células para fora da tela).
+    @discardableResult
+    private func revealInList(_ element: XCUIElement, max: Int = 8) -> Bool {
+        var n = 0
+        while !element.exists && n < max { app.swipeUp(); n += 1 }
+        if element.exists { scrollTo(element) }
+        return element.exists
+    }
+
+    private func logout() {
+        while !app.buttons["root.logout"].exists, app.navigationBars.buttons.element(boundBy: 0).exists {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        app.buttons["root.logout"].tap()
+        XCTAssertTrue(app.textFields["login.username"].waitForExistence(timeout: 10))
+    }
+
+    /// Login com qualquer usuário, robusto a texto grande (campo truncado na árvore de acessibilidade).
+    private func login(as username: String, expect landmark: XCUIElement) {
+        let user = app.textFields["login.username"]
+        XCTAssertTrue(user.waitForExistence(timeout: 15))
+        replaceText(in: user, with: username, placeholder: "Usuário")
+        replaceText(in: app.secureTextFields["login.password"], with: "password", placeholder: "Senha")
+        app.buttons["login.submit"].tap()
+        dismissSavePasswordSheet()
+        XCTAssertTrue(landmark.waitForExistence(timeout: 15), "tela inicial de \(username)")
+    }
+
     /// Toca no fim do campo (cursor no fim) e apaga o que houver antes de digitar.
     private func replaceText(in field: XCUIElement, with text: String, placeholder: String) {
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        if let current = field.value as? String, !current.isEmpty, current != placeholder {
-            // O valor pode vir truncado na árvore de acessibilidade com texto grande: apagar com folga.
-            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: max(current.count, 48) + 4))
+        // Com texto grande o campo trunca e o toque pode pôr o cursor no MEIO: repete até esvaziar.
+        func current() -> String {
+            let v = (field.value as? String) ?? ""
+            return v == placeholder ? "" : v
+        }
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        var passes = 0
+        while !current().isEmpty && passes < 4 {
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: max(current().count, 48) + 4))
+            passes += 1
         }
         field.typeText(text)
     }
@@ -148,7 +183,8 @@ final class CollaboratorJourneyUITests: XCTestCase {
         let pending = row(labelPrefix: "Aguardando confirmação")
         if !pending.waitForExistence(timeout: 5) { throw XCTSkip("pendência do seed já expirou (TTL 5 min)") }
         pending.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["attempt.pendingNotice"].waitForExistence(timeout: 10))
+        _ = app.descendants(matching: .any)["attempt.status"].waitForExistence(timeout: 10)
+        XCTAssertTrue(revealInList(app.descendants(matching: .any)["attempt.pendingNotice"]), "aviso de pendência")
         XCTAssertFalse(app.secureTextFields.firstMatch.exists)
         XCTAssertFalse(app.textFields.matching(NSPredicate(format: "placeholderValue CONTAINS[c] 'código'")).firstMatch.exists)
         capture("pendente")
@@ -197,5 +233,55 @@ final class CollaboratorJourneyUITests: XCTestCase {
         login()
         openAttempts()
         XCTAssertFalse(app.staticTexts["diagnosis.message"].exists)
+    }
+
+    /// Troca de usuário (colaborador -> RH -> colaborador): nada do diagnóstico anterior sobrevive.
+    func testLogoutAndSwitchUserLeavesNoDiagnosis() {
+        openAttempts()
+        app.buttons["attempts.ask"].tap()
+        let ask = app.buttons["diagnosis.ask"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 10)); scrollTo(ask); ask.tap()
+        XCTAssertTrue(app.staticTexts["diagnosis.message"].waitForExistence(timeout: 20))
+        logout()
+        login(as: "rh.demo@example.invalid", expect: app.descendants(matching: .any)["hr.walletId"])
+        XCTAssertFalse(app.buttons["collaborator.attempts"].exists)
+        XCTAssertFalse(app.staticTexts["diagnosis.message"].exists)
+        capture("troca-usuario-rh")
+        logout()
+        login(as: "colaborador.demo@example.invalid", expect: app.buttons["collaborator.attempts"])
+        openAttempts()
+        XCTAssertFalse(app.staticTexts["diagnosis.message"].exists)
+    }
+
+    /// IOS-M7-5 no fluxo real: os filtros só reaparecem em idle/falha. Com atraso de Debug, cancelar a consulta da
+    /// escolhida é determinístico; editar o valor descarta a escolha e a nova pergunta usa o valor editado.
+    func testEditingAmountAfterCancelledSelectionUsesNewAmount() {
+        app.terminate()
+        app.launchEnvironment["BENEFICIOS_UITEST_DIAGNOSIS_DELAY_MS"] = "4000"
+        app.launch()
+        login(as: "colaborador.demo@example.invalid", expect: app.buttons["collaborator.attempts"])
+        openAttempts()
+        app.buttons["attempts.ask"].tap()
+        let amount = app.textFields["diagnosis.amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 10))
+        amount.tap(); amount.typeText("81,00")
+        let ask = app.buttons["diagnosis.ask"]
+        scrollTo(ask); ask.tap()
+        let candidates = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'diagnosis.candidate.'"))
+        XCTAssertTrue(revealInList(candidates.firstMatch) || candidates.firstMatch.waitForExistence(timeout: 20))
+        candidates.element(boundBy: 1).tap()
+        let cancel = app.buttons["diagnosis.cancel"]
+        XCTAssertTrue(revealInList(cancel) || cancel.waitForExistence(timeout: 3), "consulta da escolhida em andamento")
+        cancel.tap()
+        let selected = app.descendants(matching: .any)["diagnosis.selected.amount"]
+        XCTAssertTrue(selected.waitForExistence(timeout: 5), "escolha ainda visível após cancelar")
+        var n = 0
+        while !amount.isHittable && n < 8 { app.swipeDown(); n += 1 }
+        replaceText(in: amount, with: "81,01", placeholder: "Valor (opcional), ex.: 81,00")
+        XCTAssertFalse(selected.exists, "IOS-M7-5: editar o valor descarta a escolha")
+        scrollTo(ask); ask.tap()
+        let draft = app.staticTexts["diagnosis.draft"]
+        XCTAssertTrue(draft.waitForExistence(timeout: 20) || revealInList(draft), "81,01 sem correspondência => falta de evidência")
+        capture("ios-m7-5-cancelar-editar-valor")
     }
 }
