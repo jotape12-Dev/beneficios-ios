@@ -124,7 +124,7 @@ public final class SessionManager: @unchecked Sendable {
         let started: (task: Task<Session, Error>, generation: Int)? = try lock.withLock {
             guard let current = session else { throw APIError.sessionExpired }
             if current.accessToken != staleAccessToken { return (Task { current }, generation) }
-            if let running = refreshTask, running.generation == generation { return running }
+            if let running = refreshTask, running.generation == generation { return (running.task, running.generation) }
             guard current.canRefresh(at: now(), margin: margin), let token = current.refreshToken else {
                 return nil // sem refresh utilizável: sessão morta
             }

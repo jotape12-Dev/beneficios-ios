@@ -1,0 +1,20 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses/stream",
+    "status": 422,
+    "contentType": "application/json",
+    "stackSha": "6eb3d81",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "Barreira de segredo antes do stream.",
+    "streaming": true,
+    "request": {
+      "question": "<pergunta com código fictício>"
+    }
+  },
+  "body": {
+    "requestId": "15ab0555-b117-45f0-9065-e28f7a9a95b5",
+    "code": 422,
+    "message": "Não compartilhe senhas, tokens ou códigos. Reformule a pergunta sem esses dados."
+  }
+}

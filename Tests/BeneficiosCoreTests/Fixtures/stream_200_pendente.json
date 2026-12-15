@@ -1,0 +1,17 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses/stream",
+    "status": 200,
+    "contentType": "text/event-stream; charset=utf-8",
+    "stackSha": "6eb3d81",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "C via stream: result STATUS_ONLY.",
+    "streaming": true,
+    "request": {
+      "attemptId": "7d6c1c4d-5787-4b30-b475-326f153fbf8b",
+      "question": "O que aconteceu com a compra?"
+    }
+  },
+  "body": "event: progress\ndata: {\"requestId\":\"d5604969-d148-4ac8-80c1-3a2926f67918\",\"stage\":\"CHECKING\"}\n\nevent: result\ndata: {\"requestId\":\"d5604969-d148-4ac8-80c1-3a2926f67918\",\"outcome\":\"STATUS_ONLY\",\"attemptId\":\"7d6c1c4d-5787-4b30-b475-326f153fbf8b\",\"status\":\"PENDING_CONFIRMATION\",\"reasonCode\":null,\"asOf\":\"2026-12-15T21:58:30.082159Z\",\"message\":\"A compra de R$ 200,00 aguarda confirmação. Consulte o fluxo oficial no app.\",\"nextAction\":\"OPEN_OFFICIAL_FLOW\",\"evidence\":[{\"id\":\"d31431ce-fb7e-48be-a9f1-d4fad99ded31\",\"type\":\"DECISION\",\"fields\":[\"status\",\"amountCents\"]}],\"mode\":\"RULES\",\"realModelStages\":[],\"candidates\":[],\"candidatesHasMore\":false,\"candidatesNextCursor\":null,\"supportDraft\":null}\n\n"
+}

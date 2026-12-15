@@ -66,7 +66,9 @@ struct Fixture {
         let root = try JSONSerialization.jsonObject(with: raw) as! [String: Any]
         let meta = root["_meta"] as! [String: Any]
         let body = root["body"]!
-        let data = try JSONSerialization.data(withJSONObject: body)
+        // Corpo SSE (text/event-stream) é gravado como texto bruto; o resto como JSON.
+        let data: Data
+        if let text = body as? String { data = Data(text.utf8) } else { data = try JSONSerialization.data(withJSONObject: body) }
         return Fixture(status: meta["status"] as! Int, contentType: meta["contentType"] as! String,
                        body: data, bodyJSON: (body as? [String: Any]) ?? [:])
     }
