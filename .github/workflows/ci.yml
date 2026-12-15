@@ -24,12 +24,25 @@ jobs:
           swift --version
       - name: Checar ATS/https do Release
         run: scripts/check-ats.sh
-      - name: Instalar XcodeGen
-        run: brew install xcodegen
+      - name: Instalar XcodeGen 2.49.1 (versão fixa)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
       - name: Gerar projeto
-        run: xcodegen generate
+        run: xcodegen --version && xcodegen generate
       - name: Testes (Core + App, simulador)
         run: |
           set -o pipefail
           xcodebuild test -project BeneficiosApp.xcodeproj -scheme BeneficiosApp \
-            -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5' | tail -60
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5' \
+            -resultBundlePath "$RUNNER_TEMP/Test.xcresult" 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+      - name: Publicar log completo e xcresult
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: |
+            ${{ runner.temp }}/xcodebuild.log
+            ${{ runner.temp }}/Test.xcresult
+          if-no-files-found: warn
