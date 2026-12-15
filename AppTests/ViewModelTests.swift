@@ -54,13 +54,13 @@ final class LoginViewModelTests: XCTestCase {
 final class AppViewModelTests: XCTestCase {
     func testRestoreValidSession() {
         let store = InMemorySessionStore(initialSession: Fx.session())
-        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now })
+        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now }, defaults: freshDefaults(self))
         XCTAssertEqual(vm.session, Fx.session())
     }
 
     func testExpiredStoredSessionIsClearedWithNotice() {
         let store = InMemorySessionStore(initialSession: Fx.session(expiresIn: 10))
-        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now })
+        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now }, defaults: freshDefaults(self))
         XCTAssertNil(vm.session)
         XCTAssertNil(store.load())
         XCTAssertNotNil(vm.sessionNotice)
@@ -69,7 +69,7 @@ final class AppViewModelTests: XCTestCase {
     func testSessionExpiryDuringUseReturnsToLogin() {
         var clock = Fx.now
         let store = InMemorySessionStore(initialSession: Fx.session(expiresIn: 600))
-        let vm = AppViewModel(sessionStore: store, nowProvider: { clock })
+        let vm = AppViewModel(sessionStore: store, nowProvider: { clock }, defaults: freshDefaults(self))
         var ended = 0
         vm.onSessionEnded = { ended += 1 }
         XCTAssertTrue(vm.validateActiveSession())
@@ -82,7 +82,7 @@ final class AppViewModelTests: XCTestCase {
 
     func testLogoutClearsStoreAndNotifies() {
         let store = InMemorySessionStore(initialSession: Fx.session())
-        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now })
+        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now }, defaults: freshDefaults(self))
         var ended = 0
         vm.onSessionEnded = { ended += 1 }
         vm.logout()
@@ -99,7 +99,7 @@ final class RootViewModelTests: XCTestCase {
         api.enqueueBalances(.failure(APIError.sessionExpired))
         api.enqueueStatement(.failure(APIError.sessionExpired))
         let store = InMemorySessionStore()
-        let root = RootViewModel(api: api, sessionStore: store, now: { Fx.now })
+        let root = RootViewModel(api: api, sessionStore: store, now: { Fx.now }, defaults: freshDefaults(self))
         XCTAssertNil(root.app.session)
         root.login.username = "c"; root.login.password = "p"
         await root.login.submit()
@@ -115,7 +115,7 @@ final class RootViewModelTests: XCTestCase {
 
     func test401InPurchaseResetsAttemptAndReturnsToLogin() async {
         let api = MockBeneficiosAPI()
-        let root = RootViewModel(api: api, sessionStore: InMemorySessionStore(initialSession: Fx.session(.estabelecimento)), now: { Fx.now })
+        let root = RootViewModel(api: api, sessionStore: InMemorySessionStore(initialSession: Fx.session(.estabelecimento)), now: { Fx.now }, defaults: freshDefaults(self))
         let m = root.merchant!
         api.enqueuePurchase(.failure(APIError.network))
         m.walletIdInput = Fx.walletA.uuidString; m.amountInput = "10,00"
@@ -139,7 +139,7 @@ final class RootViewModelTests: XCTestCase {
     }
 
     func testLogoutDiscardsRoleModels() {
-        let root = RootViewModel(api: MockBeneficiosAPI(), sessionStore: InMemorySessionStore(initialSession: Fx.session(.rh)), now: { Fx.now })
+        let root = RootViewModel(api: MockBeneficiosAPI(), sessionStore: InMemorySessionStore(initialSession: Fx.session(.rh)), now: { Fx.now }, defaults: freshDefaults(self))
         XCTAssertNotNil(root.hr)
         root.logout()
         XCTAssertNil(root.hr); XCTAssertNil(root.app.session)
@@ -525,17 +525,17 @@ final class ReviewFixesTests: XCTestCase {
     // (a) clear() que não apaga: o estado em memória é zerado de qualquer forma
     func testLogoutAnd401ZeroMemoryEvenIfStoreClearFails() {
         let store = StubbornStore(Fx.session())
-        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now }, defaults: freshDefaults())
+        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now }, defaults: freshDefaults(self))
         XCTAssertNotNil(vm.session)
         vm.logout()
         XCTAssertNil(vm.session)
-        let vm2 = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now }, defaults: freshDefaults())
+        let vm2 = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now }, defaults: freshDefaults(self))
         vm2.handleSessionExpired()
         XCTAssertNil(vm2.session)
     }
 
     func testHandleSessionExpiredFromOtherSessionIsIgnored() {
-        let vm = AppViewModel(sessionStore: InMemorySessionStore(initialSession: Fx.session()), nowProvider: { Fx.now })
+        let vm = AppViewModel(sessionStore: InMemorySessionStore(initialSession: Fx.session()), nowProvider: { Fx.now }, defaults: freshDefaults(self))
         let other = Session(accessToken: "old", expiresAt: Fx.now.addingTimeInterval(3600), perfil: .colaborador, userId: Fx.userId)
         vm.handleSessionExpired(from: other)
         XCTAssertNotNil(vm.session)
@@ -664,8 +664,11 @@ private final class HookAPI: BeneficiosAPI, @unchecked Sendable {
     func reverse(compraId: Int64) async throws -> ReversalReceipt { tick(); return try await onReverse!() }
 }
 
-func freshDefaults() -> UserDefaults {
-    let d = UserDefaults(suiteName: "tests.\(UUID().uuidString)")!
+/// UserDefaults isolado por teste (nenhum teste usa `.standard`); a suite é removida ao final.
+@MainActor func freshDefaults(_ test: XCTestCase) -> UserDefaults {
+    let name = "tests.\(UUID().uuidString)"
+    let d = UserDefaults(suiteName: name)!
+    test.addTeardownBlock { d.removePersistentDomain(forName: name) }
     return d
 }
 
@@ -682,7 +685,7 @@ final class StaleSessionIntegrationTests: XCTestCase {
         api.onReverse = { for await _ in gate { break }; throw APIError.sessionExpired }
         let userB = UUID()
         api.onLogin = { Session(accessToken: "B", expiresAt: Fx.now.addingTimeInterval(3600), perfil: .estabelecimento, userId: userB) }
-        let root = RootViewModel(api: api, sessionStore: InMemorySessionStore(initialSession: sess("A", .estabelecimento)), now: { Fx.now })
+        let root = RootViewModel(api: api, sessionStore: InMemorySessionStore(initialSession: sess("A", .estabelecimento)), now: { Fx.now }, defaults: freshDefaults(self))
         let mA = root.merchant!
         mA.manualReversalIdInput = "7"
         let t = Task { await mA.reverseManualId() }
@@ -705,7 +708,7 @@ final class StaleSessionIntegrationTests: XCTestCase {
         api.onBalances = { for await _ in g1 { break }; throw APIError.sessionExpired }
         api.onStatement = { for await _ in g2 { break }; throw APIError.sessionExpired }
         api.onLogin = { Session(accessToken: "B", expiresAt: Fx.now.addingTimeInterval(3600), perfil: .rh, userId: UUID()) }
-        let root = RootViewModel(api: api, sessionStore: InMemorySessionStore(initialSession: sess("A", .colaborador)), now: { Fx.now })
+        let root = RootViewModel(api: api, sessionStore: InMemorySessionStore(initialSession: sess("A", .colaborador)), now: { Fx.now }, defaults: freshDefaults(self))
         let cA = root.collaborator!
         let t = Task { await cA.loadInitial() }
         while api.started < 2 { await Task.yield() }
@@ -723,23 +726,24 @@ final class StaleSessionIntegrationTests: XCTestCase {
     func testClearFailureShowsWarningOnLogoutAnd401AndExpiry() {
         let warning = "Não foi possível apagar a sessão deste aparelho. Você foi desconectado; o acesso será removido assim que possível."
         XCTAssertEqual(AppViewModel.clearFailedNotice, warning)
-        let vm = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now }, defaults: freshDefaults())
+        let vm = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now }, defaults: freshDefaults(self))
         vm.logout()
         XCTAssertEqual(vm.sessionNotice, warning)
-        let vm2 = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now }, defaults: freshDefaults())
+        let vm2 = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now }, defaults: freshDefaults(self))
         vm2.handleSessionExpired()
         XCTAssertEqual(vm2.sessionNotice, warning)
-        let vm3 = AppViewModel(sessionStore: StubbornStore(Fx.session(expiresIn: 5)), nowProvider: { Fx.now }, defaults: freshDefaults())
+        let vm3 = AppViewModel(sessionStore: StubbornStore(Fx.session(expiresIn: 5)), nowProvider: { Fx.now }, defaults: freshDefaults(self))
         XCTAssertNil(vm3.session)
         XCTAssertEqual(vm3.sessionNotice, warning)
-        let ok = AppViewModel(sessionStore: InMemorySessionStore(initialSession: Fx.session()), nowProvider: { Fx.now }, defaults: freshDefaults())
+        XCTAssertTrue(vm3.purgePending)   // P5: a restauração de sessão expirada também grava a marca
+        let ok = AppViewModel(sessionStore: InMemorySessionStore(initialSession: Fx.session()), nowProvider: { Fx.now }, defaults: freshDefaults(self))
         ok.logout()
         XCTAssertNil(ok.sessionNotice)
     }
 
     // V2: marca persistente purgePending
     func testPurgePendingMarkWrittenWhenClearFails() {
-        let d = freshDefaults()
+        let d = freshDefaults(self)
         let vm = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now }, defaults: d)
         XCTAssertFalse(vm.purgePending)
         vm.logout()
@@ -748,7 +752,7 @@ final class StaleSessionIntegrationTests: XCTestCase {
     }
 
     func testColdStartWithPurgePendingDoesNotRestoreValidToken() {
-        let d = freshDefaults()
+        let d = freshDefaults(self)
         d.set(true, forKey: AppViewModel.purgePendingKey)
         let store = StubbornStore(Fx.session())          // token ainda válido no Keychain
         let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now }, defaults: d)
@@ -758,7 +762,7 @@ final class StaleSessionIntegrationTests: XCTestCase {
     }
 
     func testColdStartPurgesAndReturnsToNormalFlowWhenClearSucceeds() {
-        let d = freshDefaults()
+        let d = freshDefaults(self)
         d.set(true, forKey: AppViewModel.purgePendingKey)
         let store = InMemorySessionStore(initialSession: Fx.session())
         let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now }, defaults: d)
@@ -773,7 +777,7 @@ final class StaleSessionIntegrationTests: XCTestCase {
     }
 
     func testNewLoginClearsPurgeMark() {
-        let d = freshDefaults()
+        let d = freshDefaults(self)
         let vm = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now }, defaults: d)
         vm.logout()
         XCTAssertTrue(vm.purgePending)
@@ -789,7 +793,7 @@ final class StaleSessionIntegrationTests: XCTestCase {
             func clear() -> Bool { calls += 1; return calls >= 2 }
         }
         let store = Flaky()
-        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now }, defaults: freshDefaults())
+        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now }, defaults: freshDefaults(self))
         vm.logout()
         XCTAssertEqual(store.calls, 2)
         XCTAssertNil(vm.sessionNotice)

@@ -66,9 +66,9 @@ struct ConfigErrorView: View {
 struct ErrorBanner: View {
     let message: String
     var retryTitle: String?
-    var retry: (() -> Void)?
-    /// Identificador específico da tela (ex.: "login.error"); o texto também leva "errorBanner.message".
+    /// Identificador único por tela (ex.: "login.error", "merchant.purchaseError").
     var identifier: String = "errorBanner.message"
+    var retry: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

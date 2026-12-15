@@ -10,7 +10,7 @@ struct CollaboratorView: View {
                 if model.isLoadingBalances && model.balances.isEmpty {
                     ProgressView("Carregando saldos…")
                 } else if let error = model.balancesError {
-                    ErrorBanner(message: error, retryTitle: "Tentar novamente") {
+                    ErrorBanner(message: error, retryTitle: "Tentar novamente", identifier: "collaborator.balancesError") {
                         Task { await model.loadBalances() }
                     }
                 } else if model.balances.isEmpty {
@@ -22,10 +22,12 @@ struct CollaboratorView: View {
                             .accessibilityIdentifier("collaborator.wallet.\(wallet.categoria)")
                         Text(Money.format(cents: wallet.saldoCentavos)).font(.title2.bold())
                             .accessibilityLabel("Saldo \(Money.format(cents: wallet.saldoCentavos))")
+                            .accessibilityIdentifier("collaborator.balance.\(wallet.categoria)")
                         HStack {
                             Text(wallet.carteiraId.lowercasedString)
                                 .font(.caption.monospaced())
                                 .textSelection(.enabled)
+                                .accessibilityIdentifier("collaborator.walletId.\(wallet.categoria)")
                             Spacer()
                             Button {
                                 model.copyWalletId(wallet.carteiraId)
@@ -43,7 +45,7 @@ struct CollaboratorView: View {
                 if model.isLoadingStatement && model.entries.isEmpty {
                     ProgressView("Carregando extrato…")
                 } else if let error = model.statementError {
-                    ErrorBanner(message: error, retryTitle: "Tentar novamente") {
+                    ErrorBanner(message: error, retryTitle: "Tentar novamente", identifier: "collaborator.statementError") {
                         Task { await model.loadStatementFirstPage() }
                     }
                 } else if model.entries.isEmpty {
@@ -51,9 +53,10 @@ struct CollaboratorView: View {
                 }
                 ForEach(model.entries) { entry in
                     StatementRow(entry: entry)
+                        .accessibilityIdentifier("collaborator.statement.\(entry.id)")
                 }
                 if let error = model.loadMoreError {
-                    ErrorBanner(message: error, retryTitle: "Tentar novamente") {
+                    ErrorBanner(message: error, retryTitle: "Tentar novamente", identifier: "collaborator.loadMoreError") {
                         Task { await model.loadNextPage() }
                     }
                 }

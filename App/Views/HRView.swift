@@ -35,7 +35,7 @@ struct HRView: View {
                 .accessibilityIdentifier("hr.submit")
             }
             if let error = model.errorMessage {
-                Section { ErrorBanner(message: error) }
+                Section { ErrorBanner(message: error, identifier: "hr.error") }
             }
             if let receipt = model.lastReceipt {
                 Section("Crédito realizado") {

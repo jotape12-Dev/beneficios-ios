@@ -40,7 +40,7 @@ struct MerchantView: View {
                 .accessibilityIdentifier("merchant.submit")
             }
             if let error = model.purchaseError {
-                Section { ErrorBanner(message: error) }
+                Section { ErrorBanner(message: error, identifier: "merchant.purchaseError") }
             }
             if let receipt = model.lastPurchaseReceipt {
                 Section("Compra registrada") {
@@ -66,6 +66,7 @@ struct MerchantView: View {
                         Spacer()
                         if item.estornada {
                             Text("Estornada").foregroundStyle(.secondary)
+                                .accessibilityIdentifier("merchant.history.reversed.\(item.lancamentoId)")
                         } else {
                             Button("Estornar") {
                                 reversalTarget = item.lancamentoId; reversalIsManual = false; showReversalAlert = true
@@ -91,7 +92,7 @@ struct MerchantView: View {
                     .accessibilityIdentifier("merchant.manual.submit")
             }
             if let error = model.reversalError {
-                Section { ErrorBanner(message: error) }
+                Section { ErrorBanner(message: error, identifier: "merchant.reversalError") }
             }
             if let r = model.lastReversalReceipt {
                 Section("Estorno realizado") {
