@@ -24,6 +24,8 @@ final class MerchantViewModel {
     private(set) var purchaseError: String?
     private(set) var canRetrySameKey: Bool = false
     private(set) var lastPurchaseReceipt: PurchaseReceipt?
+    /// 202: compra aguardando OTP do colaborador. NÃO houve débito; não entra no histórico de estorno.
+    private(set) var lastPendingPurchase: PendingPurchase?
 
     private(set) var sessionHistory: [SessionPurchaseItem] = []
 
@@ -86,6 +88,7 @@ final class MerchantViewModel {
         purchaseError = nil
         canRetrySameKey = false
         lastPurchaseReceipt = nil
+        lastPendingPurchase = nil
 
         guard let carteiraId = parsedWalletId else {
             purchaseError = AmountInput.walletHelp
@@ -100,11 +103,16 @@ final class MerchantViewModel {
         defer { isSubmittingPurchase = false }
 
         do {
-            let receipt = try await purchaseAttempt.submit(
+            let result = try await purchaseAttempt.submit(
                 carteiraId: carteiraId,
                 valorCentavos: valorCentavos,
                 using: api
             )
+            guard case .approved(let receipt) = result else {
+                lastPendingPurchase = result.pending
+                amountInput = ""
+                return
+            }
             lastPurchaseReceipt = receipt
             amountInput = ""   // U3: um segundo toque não recobra o mesmo valor
             if !sessionHistory.contains(where: { $0.lancamentoId == receipt.lancamentoId }) {

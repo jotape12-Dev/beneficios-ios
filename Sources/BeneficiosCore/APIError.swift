@@ -9,6 +9,13 @@ public enum APIError: Error, Equatable, Sendable {
     /// 422: na compra, saldo/categoria; no estorno, "lançamento não é compra".
     case unprocessable(String)
     case conflict(String)
+    /// `POST /compras/{id}/confirmar` 401 com detail do domínio: código OTP incorreto (conta tentativa).
+    /// NÃO é sessão expirada: não encerrar a sessão nem tentar refresh.
+    case confirmationCodeInvalid
+    /// `POST /compras/{id}/confirmar` 409: pendência expirada ou já utilizada.
+    case confirmationExpired
+    /// `POST /compras/{id}/confirmar` 423: tentativas de código esgotadas.
+    case confirmationExhausted
     case lockTimeout
     case network
     case server(Int)
@@ -30,6 +37,12 @@ public enum APIError: Error, Equatable, Sendable {
             return "Operação não permitida para este registro."
         case .conflict:
             return "Conflito na operação. Verifique se já foi processada anteriormente."
+        case .confirmationCodeInvalid:
+            return "Código de confirmação incorreto."
+        case .confirmationExpired:
+            return "A confirmação expirou ou já foi usada. Inicie uma nova compra."
+        case .confirmationExhausted:
+            return "Tentativas de confirmação esgotadas para esta compra."
         case .lockTimeout:
             return "Serviço temporariamente ocupado. Tente novamente."
         case .network:

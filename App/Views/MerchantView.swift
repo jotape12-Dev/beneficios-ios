@@ -42,6 +42,15 @@ struct MerchantView: View {
             if let error = model.purchaseError {
                 Section { ErrorBanner(message: error, identifier: "merchant.purchaseError") }
             }
+            if let pending = model.lastPendingPurchase {
+                Section("Aguardando confirmação") {
+                    Text("Valor alto: o colaborador precisa informar o código de confirmação. Nenhum valor foi debitado.")
+                    Text("Expira \(pending.expiraEm.formatted(date: .omitted, time: .shortened))")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityIdentifier("merchant.pending")
+            }
             if let receipt = model.lastPurchaseReceipt {
                 Section("Compra registrada") {
                     VStack(alignment: .leading) {
