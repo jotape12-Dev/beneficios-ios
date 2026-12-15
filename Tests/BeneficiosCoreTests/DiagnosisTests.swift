@@ -282,6 +282,18 @@ final class DiagnosisTests: XCTestCase {
         XCTAssertEqual(FakeURLProtocol.requests.count, 2)
     }
 
+    /// Mira (BAIXA): cancelar durante o stream não pode disparar a rota normal de recuo.
+    func testCancelDuringStreamNeverFallsBack() async throws {
+        let api = HangingStreamAPI()
+        let request = try request()
+        let task = Task { try await DiagnosisRunner(api: api).run(request) }
+        while await api.streamOpened == false { await Task.yield() }
+        task.cancel()
+        do { _ = try await task.value; XCTFail("deveria cancelar") } catch { XCTAssertTrue(error is CancellationError, "\(error)") }
+        let normal = await api.normalCalls
+        XCTAssertEqual(normal, 0, "cancelamento não repete pela rota normal")
+    }
+
     func testRunnerDoesNotRetryOnDefinitiveErrors() async throws {
         FakeURLProtocol.reset([try fx("stream_422_segredo")])
         do { _ = try await DiagnosisRunner(api: makeAPI()).run(try request()); XCTFail() }
@@ -329,4 +341,37 @@ final class DiagnosisTests: XCTestCase {
             XCTAssertFalse(text.contains("482913"), "pergunta com código não pode ser gravada: \(file)")
         }
     }
+}
+
+/// Stream que emite `progress` e fica aberto até ser cancelado; conta chamadas à rota normal.
+actor HangingStreamAPIState {
+    var opened = false
+    var normal = 0
+    func open() { opened = true }
+    func callNormal() { normal += 1 }
+}
+
+final class HangingStreamAPI: DiagnosisAPI, @unchecked Sendable {
+    let state = HangingStreamAPIState()
+    var streamOpened: Bool { get async { await state.opened } }
+    var normalCalls: Int { get async { await state.normal } }
+
+    func diagnose(_ request: DiagnosisRequest) async throws -> DiagnosisResponse {
+        await state.callNormal()
+        throw DiagnosisError.network
+    }
+
+    func diagnoseStream(_ request: DiagnosisRequest) -> AsyncThrowingStream<DiagnosisStreamEvent, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                continuation.yield(.progress(requestId: "r"))
+                await self.state.open()
+                while !Task.isCancelled { try? await Task.sleep(nanoseconds: 5_000_000) }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    func candidateAttempts(_ query: AttemptQuery) async throws -> DiagnosisAttemptsPage { throw DiagnosisError.network }
 }

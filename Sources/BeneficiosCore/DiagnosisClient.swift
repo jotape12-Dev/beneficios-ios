@@ -70,6 +70,8 @@ public final class URLSessionDiagnosisAPI: DiagnosisAPI, @unchecked Sendable {
                         }
                     } catch is CancellationError {
                         throw CancellationError()
+                    } catch let error as URLError where error.code == .cancelled {
+                        throw CancellationError()
                     } catch let error as DiagnosisError {
                         throw error
                     } catch let error as APIError {
@@ -77,6 +79,7 @@ public final class URLSessionDiagnosisAPI: DiagnosisAPI, @unchecked Sendable {
                     } catch {
                         throw DiagnosisError.connectionDropped
                     }
+                    try Task.checkCancellation()
                     if !finished, let event = parser.finish(), try Self.handle(event, continuation) { finished = true }
                     guard finished else { throw DiagnosisError.connectionDropped }
                     continuation.finish()
@@ -238,10 +241,15 @@ public struct DiagnosisRunner: Sendable {
                 case .result(let response): return response
                 }
             }
+            // Iteração encerrada sem resultado: pode ser cancelamento do usuário (o stream termina em silêncio).
+            try Task.checkCancellation()
             throw DiagnosisError.connectionDropped
         } catch DiagnosisError.streamUnavailable {
+            try Task.checkCancellation()
             return try await api.diagnose(request)
         } catch DiagnosisError.connectionDropped {
+            // Cancelamento pelo usuário NUNCA repete a chamada pela rota normal.
+            try Task.checkCancellation()
             return try await api.diagnose(request)
         }
     }
