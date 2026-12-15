@@ -32,9 +32,9 @@ final class AppViewModel {
         }
 
         if isExpired(stored) {
-            _ = sessionStore.clear()  // falha de exclusão não impede limpar o estado em memória
+            let cleared = clearStore()
             session = nil
-            sessionNotice = "Sua sessão expirou. Faça login novamente."
+            sessionNotice = cleared ? Self.expiredNotice : Self.clearFailedNotice
         } else {
             session = stored
             sessionNotice = nil
@@ -54,16 +54,16 @@ final class AppViewModel {
     }
 
     func handleSessionExpired() {
-        _ = sessionStore.clear()  // falha de exclusão não impede limpar o estado em memória
+        let cleared = clearStore()
         session = nil
-        sessionNotice = "Sua sessão expirou. Faça login novamente."
+        sessionNotice = cleared ? Self.expiredNotice : Self.clearFailedNotice
         onSessionEnded?()
     }
 
     func logout() {
-        _ = sessionStore.clear()  // falha de exclusão não impede limpar o estado em memória
+        let cleared = clearStore()
         session = nil
-        sessionNotice = nil
+        sessionNotice = cleared ? nil : Self.clearFailedNotice
         onSessionEnded?()
     }
 
@@ -74,6 +74,15 @@ final class AppViewModel {
             return false
         }
         return true
+    }
+
+    static let expiredNotice = "Sua sessão expirou. Faça login novamente."
+    static let clearFailedNotice = "Não foi possível apagar a sessão deste aparelho. Feche o app e entre de novo."
+
+    /// V2: tenta apagar; se falhar, tenta mais uma vez. O estado em memória é zerado de qualquer forma.
+    private func clearStore() -> Bool {
+        if sessionStore.clear() { return true }
+        return sessionStore.clear()
     }
 
     private func isExpired(_ session: Session) -> Bool {

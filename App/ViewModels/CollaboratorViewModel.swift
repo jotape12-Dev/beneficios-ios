@@ -74,6 +74,7 @@ final class CollaboratorViewModel {
             totalPages = page.totalPages
         } catch {
             if ErrorMessageMapper.isSessionExpired(error) { onSessionExpired(); return }
+            guard generation == statementGeneration else { return }   // V3: erro de chamada antiga é descartado
             statementError = ErrorMessageMapper.message(for: error)
         }
     }
@@ -97,6 +98,7 @@ final class CollaboratorViewModel {
             totalPages = page.totalPages
         } catch {
             if ErrorMessageMapper.isSessionExpired(error) { onSessionExpired(); return }
+            guard generation == statementGeneration else { return }   // V3
             loadMoreError = ErrorMessageMapper.message(for: error)
         }
     }

@@ -53,3 +53,5 @@ Ação financeira irreversível: botão "Estornar" (histórico e por ID) pede co
 - Com o aparelho bloqueado o Keychain (`WhenUnlockedThisDeviceOnly`) não responde; o app só chama a API em primeiro plano.
 - Se o resultado de uma compra for descartado por `superseded` (logout/401 durante o envio), a compra pode ter sido efetivada no servidor.
 - `DateFormatter` pt-BR formatado só na exibição; nenhuma data é comparada por igualdade exata.
+- Se `SessionStore.clear()` falhar (logout, 401 ou expiração), o app tenta de novo uma vez; se ainda falhar, zera a sessão em memória e mostra "Não foi possível apagar a sessão deste aparelho. Feche o app e entre de novo." O token pode permanecer no Keychain até a próxima limpeza bem-sucedida (limite declarado).
+- Respostas de chamadas antigas (extrato/saldo/estorno) iniciadas por outra sessão ou antes de um refresh são descartadas, inclusive erros.

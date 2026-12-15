@@ -51,6 +51,12 @@ final class MerchantViewModel {
         Money.parse(amountInput)
     }
 
+    /// Explica o botão desabilitado quando o identificador digitado não é um UUID.
+    var walletIdHelp: String? {
+        let t = walletIdInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty || parsedWalletId != nil ? nil : AmountInput.walletHelp
+    }
+
     var amountHelp: String? { AmountInput.help(for: amountInput) }
 
     var canSubmitPurchase: Bool {

@@ -487,7 +487,7 @@ final class ErrorMessageMapperTests: XCTestCase {
 
 // MARK: - Revisão da UI (U1–U6, N2)
 
-private final class StubbornStore: SessionStore, @unchecked Sendable {
+final class StubbornStore: SessionStore, @unchecked Sendable {
     var session: Session?
     var failSave = false
     init(_ s: Session?) { session = s }
@@ -498,7 +498,11 @@ private final class StubbornStore: SessionStore, @unchecked Sendable {
 
 /// API que suspende `statement` até ser liberada (teste de refresh vs. loadNextPage).
 private final class StatementGateAPI: BeneficiosAPI, @unchecked Sendable {
-    struct Step { let gate: AsyncStream<Void>; let page: StatementPage }
+    struct Step {
+        let gate: AsyncStream<Void>; let result: Result<StatementPage, Error>
+        init(gate: AsyncStream<Void>, page: StatementPage) { self.gate = gate; self.result = .success(page) }
+        init(gate: AsyncStream<Void>, error: Error) { self.gate = gate; self.result = .failure(error) }
+    }
     private let lock = NSLock()
     private var steps: [Step]
     private(set) var calls: [Int] = []
@@ -506,7 +510,7 @@ private final class StatementGateAPI: BeneficiosAPI, @unchecked Sendable {
     func statement(page: Int, size: Int) async throws -> StatementPage {
         let step: Step = lock.withLock { calls.append(page); return steps.removeFirst() }
         for await _ in step.gate { break }
-        return step.page
+        return try step.result.get()
     }
     var callCount: Int { lock.withLock { calls.count } }
     func login(username: String, password: String) async throws -> Session { throw APIError.network }
@@ -528,30 +532,6 @@ final class ReviewFixesTests: XCTestCase {
         let vm2 = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now })
         vm2.handleSessionExpired()
         XCTAssertNil(vm2.session)
-    }
-
-    // U2: o 401 de uma sessão antiga não desloga a sessão nova
-    func testStale401DoesNotLogOutNewSession() async {
-        let api = MockBeneficiosAPI()
-        let (stream, release) = AsyncStream<Void>.makeStream()
-        api.setPurchaseGate { for await _ in stream { break } }
-        api.enqueuePurchase(.failure(APIError.sessionExpired))
-        let tokenA = Session(accessToken: "A", expiresAt: Fx.now.addingTimeInterval(3600), perfil: .estabelecimento, userId: Fx.userId)
-        let tokenB = Session(accessToken: "B", expiresAt: Fx.now.addingTimeInterval(3600), perfil: .estabelecimento, userId: Fx.userId)
-        let root = RootViewModel(api: api, sessionStore: InMemorySessionStore(initialSession: tokenA), now: { Fx.now })
-        let mA = root.merchant!
-        mA.walletIdInput = Fx.walletA.uuidString; mA.amountInput = "10,00"
-        let inFlight = Task { await mA.submitPurchase() }
-        while api.recordedPurchases.isEmpty { await Task.yield() }
-        root.logout()
-        api.enqueueLogin(.success(tokenB))
-        root.login.username = "e"; root.login.password = "p"
-        await root.login.submit()
-        XCTAssertEqual(root.app.session?.accessToken, "B")
-        release.yield(())
-        await inFlight.value
-        XCTAssertEqual(root.app.session?.accessToken, "B")
-        XCTAssertNotNil(root.merchant)
     }
 
     func testHandleSessionExpiredFromOtherSessionIsIgnored() {
@@ -663,5 +643,155 @@ final class ReviewFixesTests: XCTestCase {
         XCTAssertEqual(AmountInput.help(for: "abc"), AmountInput.formatHelp)
         XCTAssertEqual(AmountInput.help(for: "10,999"), AmountInput.formatHelp)
         XCTAssertEqual(AmountInput.help(for: "0"), AmountInput.positiveHelp)
+    }
+}
+
+/// API de teste com ganchos assíncronos por método (para suspender chamadas em voo).
+private final class HookAPI: BeneficiosAPI, @unchecked Sendable {
+    var onLogin: (@Sendable () async throws -> Session)?
+    var onBalances: (@Sendable () async throws -> [WalletBalance])?
+    var onStatement: (@Sendable () async throws -> StatementPage)?
+    var onReverse: (@Sendable () async throws -> ReversalReceipt)?
+    private let lock = NSLock()
+    private var _started = 0
+    var started: Int { lock.withLock { _started } }
+    private func tick() { lock.withLock { _started += 1 } }
+    func login(username: String, password: String) async throws -> Session { try await onLogin!() }
+    func balances() async throws -> [WalletBalance] { tick(); return try await onBalances!() }
+    func statement(page: Int, size: Int) async throws -> StatementPage { tick(); return try await onStatement!() }
+    func credit(carteiraId: UUID, valorCentavos: Int64) async throws -> CreditReceipt { throw APIError.network }
+    func purchase(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> PurchaseReceipt { throw APIError.network }
+    func reverse(compraId: Int64) async throws -> ReversalReceipt { tick(); return try await onReverse!() }
+}
+
+@MainActor
+final class StaleSessionIntegrationTests: XCTestCase {
+    private func sess(_ token: String, _ perfil: Perfil, user: UUID = Fx.userId) -> Session {
+        Session(accessToken: token, expiresAt: Fx.now.addingTimeInterval(3600), perfil: perfil, userId: user)
+    }
+
+    /// U2/estorno: 401 do estorno antigo chega DEPOIS de logout + login de outro usuário.
+    func testStaleReverse401DoesNotLogOutNewUser() async {
+        let api = HookAPI()
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        api.onReverse = { for await _ in gate { break }; throw APIError.sessionExpired }
+        let userB = UUID()
+        api.onLogin = { Session(accessToken: "B", expiresAt: Fx.now.addingTimeInterval(3600), perfil: .estabelecimento, userId: userB) }
+        let root = RootViewModel(api: api, sessionStore: InMemorySessionStore(initialSession: sess("A", .estabelecimento)), now: { Fx.now })
+        let mA = root.merchant!
+        mA.manualReversalIdInput = "7"
+        let t = Task { await mA.reverseManualId() }
+        while api.started < 1 { await Task.yield() }
+        root.logout()
+        root.login.username = "b"; root.login.password = "p"
+        await root.login.submit()
+        XCTAssertEqual(root.app.session?.accessToken, "B")
+        release.yield(())
+        await t.value
+        XCTAssertEqual(root.app.session?.accessToken, "B")
+        XCTAssertNotNil(root.merchant)
+    }
+
+    /// U2/colaborador: balances e statement em voo recebem 401 depois da troca de sessão.
+    func testStaleCollaboratorRequests401DoNotLogOutNewUser() async {
+        let api = HookAPI()
+        let (g1, r1) = AsyncStream<Void>.makeStream()
+        let (g2, r2) = AsyncStream<Void>.makeStream()
+        api.onBalances = { for await _ in g1 { break }; throw APIError.sessionExpired }
+        api.onStatement = { for await _ in g2 { break }; throw APIError.sessionExpired }
+        api.onLogin = { Session(accessToken: "B", expiresAt: Fx.now.addingTimeInterval(3600), perfil: .rh, userId: UUID()) }
+        let root = RootViewModel(api: api, sessionStore: InMemorySessionStore(initialSession: sess("A", .colaborador)), now: { Fx.now })
+        let cA = root.collaborator!
+        let t = Task { await cA.loadInitial() }
+        while api.started < 2 { await Task.yield() }
+        root.logout()
+        root.login.username = "b"; root.login.password = "p"
+        await root.login.submit()
+        XCTAssertEqual(root.app.session?.accessToken, "B")
+        r1.yield(()); r2.yield(())
+        await t.value
+        XCTAssertEqual(root.app.session?.accessToken, "B")
+        XCTAssertNotNil(root.hr)
+    }
+
+    // V2
+    func testClearFailureShowsWarningOnLogoutAnd401AndExpiry() {
+        let vm = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now })
+        vm.logout()
+        XCTAssertEqual(vm.sessionNotice, AppViewModel.clearFailedNotice)
+        XCTAssertEqual(AppViewModel.clearFailedNotice, "Não foi possível apagar a sessão deste aparelho. Feche o app e entre de novo.")
+        let vm2 = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now })
+        vm2.handleSessionExpired()
+        XCTAssertEqual(vm2.sessionNotice, AppViewModel.clearFailedNotice)
+        let vm3 = AppViewModel(sessionStore: StubbornStore(Fx.session(expiresIn: 5)), nowProvider: { Fx.now })
+        XCTAssertNil(vm3.session)
+        XCTAssertEqual(vm3.sessionNotice, AppViewModel.clearFailedNotice)
+        let ok = AppViewModel(sessionStore: InMemorySessionStore(initialSession: Fx.session()), nowProvider: { Fx.now })
+        ok.logout()
+        XCTAssertNil(ok.sessionNotice)
+    }
+
+    func testClearRetriesOnce() {
+        final class Flaky: SessionStore, @unchecked Sendable {
+            var calls = 0
+            func load() -> Session? { Fx.session() }
+            func save(_ s: Session) throws {}
+            func clear() -> Bool { calls += 1; return calls >= 2 }
+        }
+        let store = Flaky()
+        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now })
+        vm.logout()
+        XCTAssertEqual(store.calls, 2)
+        XCTAssertNil(vm.sessionNotice)
+    }
+
+    // V3: erro de chamada antiga não grava mensagem sobre dados novos
+    func testStaleStatementErrorDoesNotOverwriteNewData() async {
+        let g1 = AsyncStream<Void>.makeStream(), g2 = AsyncStream<Void>.makeStream()
+        let api = StatementGateAPI([
+            .init(gate: g1.stream, error: APIError.network),
+            .init(gate: g2.stream, page: Fx.page([9], number: 0, totalPages: 1))
+        ])
+        let vm = CollaboratorViewModel(api: api, onSessionExpired: { XCTFail() })
+        let old = Task { await vm.loadStatementFirstPage() }
+        while api.callCount < 1 { await Task.yield() }
+        let fresh = Task { await vm.loadStatementFirstPage() }
+        while api.callCount < 2 { await Task.yield() }
+        g2.continuation.yield(()); await fresh.value
+        g1.continuation.yield(()); await old.value
+        XCTAssertNil(vm.statementError)
+        XCTAssertEqual(vm.entries.map(\.id), [9])
+    }
+
+    func testStaleLoadMoreErrorDoesNotOverwriteAfterRefresh() async {
+        let g1 = AsyncStream<Void>.makeStream(), g2 = AsyncStream<Void>.makeStream(), g3 = AsyncStream<Void>.makeStream()
+        let api = StatementGateAPI([
+            .init(gate: g1.stream, page: Fx.page([5, 4], number: 0, totalPages: 2)),
+            .init(gate: g2.stream, error: APIError.network),
+            .init(gate: g3.stream, page: Fx.page([9], number: 0, totalPages: 1))
+        ])
+        let vm = CollaboratorViewModel(api: api, pageSize: 2, onSessionExpired: { XCTFail() })
+        g1.continuation.yield(()); await vm.loadStatementFirstPage()
+        let more = Task { await vm.loadNextPage() }
+        while api.callCount < 2 { await Task.yield() }
+        let refresh = Task { await vm.loadStatementFirstPage() }
+        while api.callCount < 3 { await Task.yield() }
+        g3.continuation.yield(()); await refresh.value
+        g2.continuation.yield(()); await more.value
+        XCTAssertNil(vm.loadMoreError)
+        XCTAssertEqual(vm.entries.map(\.id), [9])
+    }
+
+    // Resíduo: ajuda do carteiraId
+    func testWalletIdHelp() {
+        let hr = HRViewModel(api: MockBeneficiosAPI(), onSessionExpired: {})
+        XCTAssertNil(hr.walletIdHelp)
+        hr.walletIdInput = "123"
+        XCTAssertEqual(hr.walletIdHelp, "Informe um identificador de carteira válido (UUID).")
+        hr.walletIdInput = Fx.walletA.uuidString
+        XCTAssertNil(hr.walletIdHelp)
+        let m = MerchantViewModel(api: MockBeneficiosAPI(), onSessionExpired: {})
+        m.walletIdInput = "x"
+        XCTAssertNotNil(m.walletIdHelp)
     }
 }

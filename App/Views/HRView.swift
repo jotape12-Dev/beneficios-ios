@@ -12,6 +12,9 @@ struct HRView: View {
                     .autocorrectionDisabled()
                     .font(.body.monospaced())
                     .accessibilityLabel("Identificador da carteira")
+                if let help = model.walletIdHelp {
+                    Text(help).font(.footnote).foregroundStyle(.orange)
+                }
                 TextField("Valor (ex.: 500,00)", text: $model.amountInput)
                     .keyboardType(.decimalPad)
                     .accessibilityLabel("Valor em reais")
