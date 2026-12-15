@@ -280,6 +280,31 @@ final class SelectionFocusTests: XCTestCase {
         XCTAssertEqual(api.recordedAttemptIds, [original.attemptId, chosenId])
         XCTAssertNil(vm.makeAlternatives, "alternativas seguem a tentativa em foco (saldo, não categoria)")
     }
+
+    /// Mira IOS-M7-1: depois da escolha, "Perguntar de novo" é sobre a ESCOLHIDA (pedidos A, B, B — nunca A, B, A).
+    func testAskAgainAfterSelectionTargetsChosenAttempt() async {
+        let original = AFx.summary(cents: 8200)
+        let chosenId = UUID()
+        let api = MockBeneficiosAPI()
+        api.enqueueAttempt(.success(detail(original.attemptId, cents: 8200, at: Fx.now, events: [.decided])))
+        api.enqueueAttempt(.success(detail(chosenId, cents: 8100, at: Fx.now, events: [.decided])))
+        let diag = FakeDiagnosisAPI()
+        let candidate = DiagnosisCandidate(attemptId: chosenId, occurredAt: Fx.now, amountCents: 8100)
+        diag.enqueue(.success(AFx.answer(.needsSelection, action: .selectAttempt, candidates: [candidate])))
+        diag.enqueue(.success(AFx.answer()))
+        diag.enqueue(.success(AFx.answer()))
+        let vm = AttemptsViewModel(api: api, diagnosis: DiagnosisRunner(api: diag, streaming: false), onSessionExpired: {})
+            .makeDetail(for: original)
+        await vm.load()
+        let d = vm.diagnosis!
+        d.ask(); await d.waitForCompletion()
+        d.select(candidate); await d.waitForCompletion()
+        d.ask(); await d.waitForCompletion()
+        let targets = diag.requests.map { r -> UUID? in if case .attempt(let id) = r.selector { return id }; return nil }
+        XCTAssertEqual(targets, [original.attemptId, chosenId, chosenId])
+        while vm.detail?.attemptId != chosenId { await Task.yield() }
+        XCTAssertEqual(vm.header?.attemptId, chosenId, "cabeçalho e pergunta tratam da mesma tentativa")
+    }
 }
 
 @MainActor

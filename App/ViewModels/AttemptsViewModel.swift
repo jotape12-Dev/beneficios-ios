@@ -238,10 +238,11 @@ final class DiagnosisViewModel {
     var isChecking: Bool { state == .checking }
     var response: DiagnosisResponse? { if case .answered(let r) = state { return r }; return nil }
 
-    func ask() {
-        selectedCandidate = nil
-        start(selecting: attemptId)
-    }
+    /// Tentativa sobre a qual a próxima pergunta é feita: a escolhida em NEEDS_SELECTION, senão a original.
+    /// Mantém pergunta e cabeçalho sobre a MESMA tentativa ("Perguntar de novo" não volta à original).
+    var focusedAttemptId: UUID? { selectedCandidate?.attemptId ?? attemptId }
+
+    func ask() { start(selecting: focusedAttemptId) }
 
     /// NEEDS_SELECTION: o colaborador escolhe o candidato; a pergunta é refeita para ele.
     func select(_ candidate: DiagnosisCandidate) {

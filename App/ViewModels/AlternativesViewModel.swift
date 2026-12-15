@@ -15,46 +15,77 @@ protocol LocationProviding: AnyObject {
     func approximateLocation() async -> LocationOutcome
 }
 
+/// Parte do CLLocationManager usada (permite testar sem o sistema).
+protocol LocationManaging: AnyObject {
+    var authorizationStatus: CLAuthorizationStatus { get }
+    func requestWhenInUseAuthorization()
+    func requestLocation()
+}
+extension CLLocationManager: LocationManaging {}
+
 /// CoreLocation com precisão reduzida: `kCLLocationAccuracyKilometer`, uma leitura, sem monitoramento contínuo.
 @MainActor
 final class CoreLocationProvider: NSObject, LocationProviding, @preconcurrency CLLocationManagerDelegate {
-    private let manager = CLLocationManager()
-    private var authContinuation: CheckedContinuation<Void, Never>?
-    private var locationContinuation: CheckedContinuation<LocationOutcome, Never>?
+    private let manager: any LocationManaging
+    /// Esperas acumuladas: chamadas concorrentes (toque duplo) compartilham um pedido ao sistema e todas retomam.
+    private var authWaiters: [CheckedContinuation<Void, Never>] = []
+    private var locationWaiters: [CheckedContinuation<LocationOutcome, Never>] = []
+    /// Chamadas em espera (testes).
+    private(set) var waitingCalls = 0
 
-    override init() {
-        super.init()
-        manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+    init(manager: (any LocationManaging)? = nil) {
+        if let manager {
+            self.manager = manager
+            super.init()
+        } else {
+            let real = CLLocationManager()
+            real.desiredAccuracy = kCLLocationAccuracyKilometer
+            self.manager = real
+            super.init()
+            real.delegate = self
+        }
     }
 
     func approximateLocation() async -> LocationOutcome {
+        waitingCalls += 1
+        defer { waitingCalls -= 1 }
         if manager.authorizationStatus == .notDetermined {
-            await withCheckedContinuation { authContinuation = $0; manager.requestWhenInUseAuthorization() }
+            await withCheckedContinuation { c in
+                authWaiters.append(c)
+                if authWaiters.count == 1 { manager.requestWhenInUseAuthorization() }
+            }
         }
         switch manager.authorizationStatus {
         case .authorizedWhenInUse, .authorizedAlways: break
         case .denied, .restricted: return .denied
         default: return .unavailable
         }
-        return await withCheckedContinuation { locationContinuation = $0; manager.requestLocation() }
+        return await withCheckedContinuation { c in
+            locationWaiters.append(c)
+            if locationWaiters.count == 1 { manager.requestLocation() }
+        }
     }
 
-    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        guard manager.authorizationStatus != .notDetermined else { return }
-        authContinuation?.resume(); authContinuation = nil
+    func authorizationChanged(_ status: CLAuthorizationStatus) {
+        guard status != .notDetermined else { return }
+        let waiters = authWaiters; authWaiters = []
+        waiters.forEach { $0.resume() }
     }
+
+    func handle(_ outcome: LocationOutcome) {
+        let waiters = locationWaiters; locationWaiters = []
+        waiters.forEach { $0.resume(returning: outcome) }
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { authorizationChanged(manager.authorizationStatus) }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let c = locations.last?.coordinate else { return }
-        locationContinuation?.resume(returning: .located(latitude: c.latitude, longitude: c.longitude))
-        locationContinuation = nil
+        handle(.located(latitude: c.latitude, longitude: c.longitude))
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        let denied = (error as? CLError)?.code == .denied
-        locationContinuation?.resume(returning: denied ? .denied : .unavailable)
-        locationContinuation = nil
+        handle((error as? CLError)?.code == .denied ? .denied : .unavailable)
     }
 }
 
@@ -151,7 +182,8 @@ enum MerchantText {
 
     static func distance(_ m: Int?) -> String? {
         guard let m else { return nil }
-        return m < 1000 ? "até \(m) m" : String(format: "até %.1f km", Double(m) / 1000).replacingOccurrences(of: ".", with: ",")
+        // O serviço arredonda para a faixa de 500 m MAIS PRÓXIMA: é aproximação, não limite superior.
+        return m < 1000 ? "cerca de \(m) m" : String(format: "cerca de %.1f km", Double(m) / 1000).replacingOccurrences(of: ".", with: ",")
     }
 
     static func accessibility(_ m: NearbyMerchant) -> String {

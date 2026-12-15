@@ -28,6 +28,7 @@ struct AlternativesView: View {
                     Label("Usar minha localização aproximada", systemImage: "location")
                 }
                 .accessibilityHint("Pede permissão só durante o uso. A posição é arredondada para cerca de 1 km.")
+                .disabled(model.state == .locating || model.state == .loading)
                 .accessibilityIdentifier("alternatives.nearMe")
                 fieldLayout {
                     TextField("Ou digite um bairro", text: $model.neighborhood)

@@ -1,4 +1,5 @@
 import XCTest
+import CoreLocation
 import BeneficiosCore
 @testable import BeneficiosApp
 
@@ -89,8 +90,8 @@ final class AlternativesViewModelTests: XCTestCase {
     }
 
     func testStatusIsTextNotColorAndAccessible() {
-        XCTAssertEqual(MerchantText.accessibility(merchant), "Cantina Fictícia, Bairro Aurora, até 500 m, informação em verificação")
-        XCTAssertEqual(MerchantText.distance(1500), "até 1,5 km")
+        XCTAssertEqual(MerchantText.accessibility(merchant), "Cantina Fictícia, Bairro Aurora, cerca de 500 m, informação em verificação")
+        XCTAssertEqual(MerchantText.distance(1500), "cerca de 1,5 km")
     }
 
     func testAlternativesOnlyForCategoryMismatch() {
@@ -101,5 +102,47 @@ final class AlternativesViewModelTests: XCTestCase {
         XCTAssertNil(vm.makeDetail(for: AFx.summary(.init(), .approved, reason: nil)).makeAlternatives)
         let noService = AttemptsViewModel(api: MockBeneficiosAPI(), diagnosis: nil, onSessionExpired: {})
         XCTAssertNil(noService.makeDetail(for: AFx.summary()).makeAlternatives)
+    }
+}
+
+/// Gerenciador de localização falso: conta pedidos; o teste dispara os retornos do delegate.
+final class FakeLocationManager: LocationManaging {
+    var authorizationStatus: CLAuthorizationStatus
+    private(set) var authRequests = 0
+    private(set) var locationRequests = 0
+    init(_ status: CLAuthorizationStatus) { authorizationStatus = status }
+    func requestWhenInUseAuthorization() { authRequests += 1 }
+    func requestLocation() { locationRequests += 1 }
+}
+
+@MainActor
+final class CoreLocationProviderTests: XCTestCase {
+    /// Mira (BAIXA): toque duplo não pode perder a primeira espera (continuation sobrescrita nunca retomada).
+    func testConcurrentRequestsShareOneFixAndBothResume() async {
+        let manager = FakeLocationManager(.authorizedWhenInUse)
+        let provider = CoreLocationProvider(manager: manager)
+        let resumed = expectation(description: "as duas esperas retomam"); resumed.expectedFulfillmentCount = 2
+        var outcomes: [LocationOutcome] = []
+        for _ in 0..<2 { Task { outcomes.append(await provider.approximateLocation()); resumed.fulfill() } }
+        while provider.waitingCalls < 2 { await Task.yield() }
+        XCTAssertEqual(manager.locationRequests, 1, "um pedido ao sistema para as duas esperas")
+        provider.handle(.located(latitude: -23.5, longitude: -46.6))
+        await fulfillment(of: [resumed], timeout: 2)
+        XCTAssertEqual(outcomes, [.located(latitude: -23.5, longitude: -46.6), .located(latitude: -23.5, longitude: -46.6)])
+    }
+
+    func testConcurrentPermissionPromptsBothResume() async {
+        let manager = FakeLocationManager(.notDetermined)
+        let provider = CoreLocationProvider(manager: manager)
+        let resumed = expectation(description: "as duas esperas retomam"); resumed.expectedFulfillmentCount = 2
+        var outcomes: [LocationOutcome] = []
+        for _ in 0..<2 { Task { outcomes.append(await provider.approximateLocation()); resumed.fulfill() } }
+        while provider.waitingCalls < 2 { await Task.yield() }
+        XCTAssertEqual(manager.authRequests, 1)
+        manager.authorizationStatus = .denied
+        provider.authorizationChanged(.denied)
+        await fulfillment(of: [resumed], timeout: 2)
+        XCTAssertEqual(outcomes, [.denied, .denied])
+        XCTAssertEqual(manager.locationRequests, 0)
     }
 }
