@@ -74,10 +74,17 @@ GitHub Actions, runner `macos-26`, Xcode 26.6, XcodeGen 2.49.1 (zip verificado p
 - O app não distingue um replay idempotente da primeira execução (a resposta é idêntica).
 - Sem QR/scanner; sem teste em dispositivo real; sem auditoria completa de VoiceOver (só rótulos básicos).
 - Os testes unitários provam o cliente contra respostas gravadas, não contra o backend vivo.
+- O iOS pode oferecer salvar a senha do login (comportamento padrão do sistema; o app não a guarda). Reinstalar o app não apaga o Keychain: o token é restaurado até expirar.
 - O backend não está em produção; não há afirmação de números de concorrência além do README da API.
 
 ## Prints
 
-Prints da UI ficam em `docs/screenshots/` (capturados pela Vitral/Prova). _Placeholder: seguem pendentes até a Prova entregar as imagens._
+Capturas do simulador contra dados fictícios do seed local.
+
+| Login | Colaborador |
+|---|---|
+| ![Login: usuário e senha](docs/screenshots/login.png) | ![Colaborador: saldo por carteira e extrato](docs/screenshots/colaborador.png) |
+| **Estabelecimento** | **RH** |
+| ![Estabelecimento: compra e histórico da sessão](docs/screenshots/estabelecimento.png) | ![RH: crédito em carteira](docs/screenshots/rh.png) |
 
 Fluxo e textos de erro das telas: [docs/UI.md](docs/UI.md).
