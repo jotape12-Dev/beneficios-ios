@@ -8,7 +8,8 @@ import Foundation
 /// - Mapeamento de erros: ver `map(status:data:isLogin:)`.
 public final class URLSessionBeneficiosAPI: BeneficiosAPI {
     public let baseURL: URL
-    private let session: URLSession
+    /// Interno (visível a `@testable`): permite testar a configuração da sessão padrão sem reflexão.
+    let session: URLSession
     private let tokenProvider: @Sendable () -> String?
 
     public static func makeSession() -> URLSession {

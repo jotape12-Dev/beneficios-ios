@@ -209,7 +209,7 @@ final class APIClientTests: XCTestCase {
     /// Usa o init DEFAULT (sem FakeURLProtocol): a sessão real criada pelo cliente tem a configuração segura.
     func testDefaultInitUsesEphemeralSessionWithTimeouts() throws {
         let api = URLSessionBeneficiosAPI(baseURL: base)
-        let c = Mirror(reflecting: api).children.first { $0.label == "session" }!.value as! URLSession
+        let c = api.session
         XCTAssertEqual(c.configuration.timeoutIntervalForRequest, 30)
         XCTAssertEqual(c.configuration.timeoutIntervalForResource, 60)
         XCTAssertNil(c.configuration.urlCache); XCTAssertNil(c.configuration.httpCookieStorage)
