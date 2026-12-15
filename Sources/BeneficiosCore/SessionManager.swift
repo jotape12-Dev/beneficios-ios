@@ -56,6 +56,25 @@ public final class SessionManager: @unchecked Sendable {
         }
     }
 
+    /// Adota em memória uma sessão JÁ persistida por quem chama (login/restauração). Invalida renovações em voo.
+    public func adopt(_ newSession: Session) {
+        lock.withLock {
+            generation += 1
+            refreshTask = nil
+            session = newSession
+        }
+    }
+
+    /// Esquece a sessão em memória SEM tocar no store nem avisar observadores: quem chama cuida da limpeza
+    /// persistente (ex.: `AppViewModel`, que repete o `clear` e grava a marca de purga).
+    public func discard() {
+        lock.withLock {
+            generation += 1
+            refreshTask = nil
+            session = nil
+        }
+    }
+
     /// Encerra localmente (logout/troca de usuário). Devolve o resultado de `store.clear()`.
     @discardableResult
     public func end() -> Bool {
@@ -79,15 +98,26 @@ public final class SessionManager: @unchecked Sendable {
 
     /// Executa `operation` com sessão válida; em `sessionExpired`, renova uma vez e repete uma vez.
     /// `operation` deve ler o token do `tokenProvider` (via `accessToken`) no momento do envio.
+    ///
+    /// A repetição só acontece se a sessão for a MESMA (geração inalterada): um 401 de uma requisição do usuário A
+    /// que chega depois de logout + login de B nunca é reexecutado com o token de B.
+    /// Limite: entre a checagem e o envio há uma janela curta em que uma troca de sessão faria o envio sair com o
+    /// token novo (mesma janela do `tokenProvider` anterior); o servidor continua autorizando por token.
     public func perform<T: Sendable>(_ operation: @Sendable () async throws -> T) async throws -> T {
+        let gen = currentGeneration
         let used = try await validSession().accessToken
+        guard currentGeneration == gen else { throw APIError.sessionExpired }
         do {
             return try await operation()
         } catch APIError.sessionExpired {
+            guard currentGeneration == gen else { throw APIError.sessionExpired }
             _ = try await refresh(replacing: used)
+            guard currentGeneration == gen else { throw APIError.sessionExpired }
             return try await operation()
         }
     }
+
+    private var currentGeneration: Int { lock.withLock { generation } }
 
     /// Renova se `staleAccessToken` ainda for o token corrente; senão devolve a sessão já renovada.
     public func refresh(replacing staleAccessToken: String) async throws -> Session {

@@ -8,6 +8,9 @@ import BeneficiosCore
 final class RootViewModel {
     let api: any BeneficiosAPI
     let sessionStore: any SessionStore
+    /// Revogação do refresh no servidor ao sair (best-effort; o estado local é limpo antes, sempre).
+    private let sessionAPI: (any SessionAPI)?
+    private let sessionManager: SessionManager?
     let app: AppViewModel
     private(set) var login: LoginViewModel!
     private(set) var collaborator: CollaboratorViewModel?
@@ -15,10 +18,14 @@ final class RootViewModel {
     private(set) var hr: HRViewModel?
     private var builtFor: UUID?
 
-    init(api: any BeneficiosAPI, sessionStore: any SessionStore, now: @escaping () -> Date = Date.init, defaults: UserDefaults = .standard) {
+    init(api: any BeneficiosAPI, sessionStore: any SessionStore, now: @escaping () -> Date = Date.init,
+         defaults: UserDefaults = .standard, sessionManager: SessionManager? = nil, sessionAPI: (any SessionAPI)? = nil) {
         self.api = api
         self.sessionStore = sessionStore
-        self.app = AppViewModel(sessionStore: sessionStore, nowProvider: now, defaults: defaults)
+        self.sessionAPI = sessionAPI
+        self.sessionManager = sessionManager
+        self.app = AppViewModel(sessionStore: sessionStore, nowProvider: now, defaults: defaults,
+                                sessionManager: sessionManager)
         self.login = LoginViewModel(api: api, sessionStore: sessionStore) { [weak self] session in
             self?.app.didLogin(session: session)
             self?.buildRoleModels()
@@ -35,8 +42,8 @@ final class RootViewModel {
         catch let error as APIConfigurationError { return .failure(error) }
         catch { return .failure(.missingOrInvalidURL) }
         let store = KeychainSessionStore()
-        let api = URLSessionBeneficiosAPI(baseURL: base, tokenProvider: { store.load()?.accessToken })
-        return .success(RootViewModel(api: api, sessionStore: store))
+        let (api, auth) = AuthenticatedBeneficiosAPI.live(baseURL: base, store: store)
+        return .success(RootViewModel(api: api, sessionStore: store, sessionManager: api.sessions, sessionAPI: auth))
     }
 
     func buildRoleModels() {
@@ -54,7 +61,13 @@ final class RootViewModel {
         }
     }
 
-    func logout() { app.logout() }
+    func logout() {
+        let refreshToken = sessionManager?.currentSession?.refreshToken
+        app.logout()
+        if let refreshToken, let sessionAPI {
+            Task.detached { try? await sessionAPI.logout(refreshToken: refreshToken) }
+        }
+    }
 
     private func tearDown() {
         merchant?.resetPurchaseAttempt()

@@ -141,6 +141,41 @@ final class SessionManagerTests: XCTestCase {
         XCTAssertNil(store.load())
     }
 
+    /// Troca de usuário durante requisição em voo: o 401 de A não é reexecutado com o token de B.
+    func testStale401AfterUserSwitchIsNotReplayedWithNewUser() async throws {
+        let api = MockBeneficiosAPI()
+        let (m, _) = manager(session("a1"), api: api)
+        let release = AsyncGate()
+        let calls = Counter()
+        let pending = Task {
+            try await m.perform { () -> String in
+                let n = await calls.next()
+                if n == 1 { await release.wait(); throw APIError.sessionExpired }
+                return m.accessToken ?? "nil"
+            }
+        }
+        while await calls.value == 0 { await Task.yield() }
+        m.discard()
+        m.adopt(session("b1", refresh: "rt-b", user: UUID()))
+        await release.open()
+        do { _ = try await pending.value; XCTFail("não pode repetir com a sessão de B") }
+        catch { XCTAssertEqual(error as? APIError, .sessionExpired) }
+        let total = await calls.value
+        XCTAssertEqual(total, 1)
+        XCTAssertTrue(api.recordedRefreshTokens.isEmpty)
+        XCTAssertEqual(m.accessToken, "b1", "sessão de B intacta")
+    }
+
+    func testAdoptAndDiscardDoNotTouchStore() {
+        let api = MockBeneficiosAPI()
+        let (m, store) = manager(session("a1"), api: api)
+        m.discard()
+        XCTAssertNil(m.currentSession)
+        XCTAssertEqual(store.load()?.accessToken, "a1", "limpeza persistente é do AppViewModel")
+        m.adopt(session("a2"))
+        XCTAssertEqual(m.accessToken, "a2")
+    }
+
     func testStartReplacesSessionAndPersists() throws {
         let api = MockBeneficiosAPI()
         let (m, store) = manager(nil, api: api)
@@ -157,6 +192,11 @@ final class SessionManagerTests: XCTestCase {
         do { _ = try await m.validSession(); XCTFail() } catch { XCTAssertEqual(error as? APIError, .sessionExpired) }
         XCTAssertNil(m.currentSession)
     }
+}
+
+actor Counter {
+    private(set) var value = 0
+    func next() -> Int { value += 1; return value }
 }
 
 actor AsyncGate {
