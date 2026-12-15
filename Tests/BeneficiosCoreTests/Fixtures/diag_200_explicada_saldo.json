@@ -1,0 +1,43 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses",
+    "status": 200,
+    "contentType": "application/json",
+    "stackSha": "a6b830e",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "B: saldo histórico na decisão.",
+    "request": {
+      "attemptId": "1d1ec6e1-4342-474d-8ae1-519446c0ea08",
+      "question": "O que aconteceu com a compra?"
+    }
+  },
+  "body": {
+    "requestId": "ab8a8a4a-69c1-421f-b4b6-02d80a235768",
+    "outcome": "EXPLAINED",
+    "attemptId": "1d1ec6e1-4342-474d-8ae1-519446c0ea08",
+    "status": "DECLINED",
+    "reasonCode": "INSUFFICIENT_FUNDS",
+    "asOf": "2026-12-15T21:52:03.814872Z",
+    "message": "A compra de R$ 82,00 foi recusada por saldo insuficiente na carteira naquele momento. Saldo na decisão: R$ 24,00.",
+    "nextAction": "VIEW_WALLET",
+    "evidence": [
+      {
+        "id": "0cd9e26c-3479-42a3-9d16-e2bafbcc14ca",
+        "type": "DECISION",
+        "fields": [
+          "status",
+          "amountCents",
+          "reasonCode",
+          "availableCentsAtDecision"
+        ]
+      }
+    ],
+    "mode": "RULES",
+    "realModelStages": [],
+    "candidates": [],
+    "candidatesHasMore": false,
+    "candidatesNextCursor": null,
+    "supportDraft": null
+  }
+}

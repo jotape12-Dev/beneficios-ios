@@ -1,0 +1,16 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses",
+    "status": 403,
+    "contentType": "application/json",
+    "stackSha": "a6b830e",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "Perfil RH."
+  },
+  "body": {
+    "requestId": "b7679f1c-990a-4c9d-8296-931cc1b5b1f4",
+    "code": 403,
+    "message": "Perfil sem permissão."
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses",
+    "status": 200,
+    "contentType": "application/json",
+    "stackSha": "a6b830e",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "A: recusa por categoria.",
+    "request": {
+      "attemptId": "85e532ed-3dc1-42d8-b0c3-13d53bb25a9d",
+      "question": "O que aconteceu com a compra?"
+    }
+  },
+  "body": {
+    "requestId": "86e4f454-1268-421b-9c8e-3484bfa8eb08",
+    "outcome": "EXPLAINED",
+    "attemptId": "85e532ed-3dc1-42d8-b0c3-13d53bb25a9d",
+    "status": "DECLINED",
+    "reasonCode": "CATEGORY_MISMATCH",
+    "asOf": "2026-12-15T21:52:03.789470Z",
+    "message": "A compra de R$ 82,00 foi recusada porque a categoria não era aceita nessa tentativa. A carteira usada era de alimentação. A categoria aceita era refeição.",
+    "nextAction": "VIEW_ELIGIBLE_CATEGORY",
+    "evidence": [
+      {
+        "id": "80929c01-dfa4-4762-8026-5e0d9c0f9fba",
+        "type": "DECISION",
+        "fields": [
+          "status",
+          "amountCents",
+          "reasonCode",
+          "walletCategory",
+          "acceptedCategory"
+        ]
+      }
+    ],
+    "mode": "RULES",
+    "realModelStages": [],
+    "candidates": [],
+    "candidatesHasMore": false,
+    "candidatesNextCursor": null,
+    "supportDraft": null
+  }
+}

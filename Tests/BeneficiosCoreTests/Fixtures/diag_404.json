@@ -1,0 +1,16 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses",
+    "status": 404,
+    "contentType": "application/json",
+    "stackSha": "a6b830e",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "Tentativa de outro titular."
+  },
+  "body": {
+    "requestId": "dc8815b8-9a1c-4cbc-89a5-349581230510",
+    "code": 404,
+    "message": "Tentativa indisponível."
+  }
+}

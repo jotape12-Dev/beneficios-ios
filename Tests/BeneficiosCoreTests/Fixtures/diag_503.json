@@ -1,0 +1,16 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses",
+    "status": 503,
+    "contentType": "application/json",
+    "stackSha": "a6b830e",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "Java indisponível."
+  },
+  "body": {
+    "requestId": "053d1c62-f7da-40d6-a6fd-e638c68f9ab2",
+    "code": 503,
+    "message": "Serviço temporariamente indisponível."
+  }
+}

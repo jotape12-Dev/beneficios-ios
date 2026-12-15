@@ -1,0 +1,43 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses",
+    "status": 200,
+    "contentType": "application/json",
+    "stackSha": "a6b830e",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "G: sem correspondência => INSUFFICIENT_EVIDENCE + supportDraft.",
+    "request": {
+      "question": "O que aconteceu com a compra?",
+      "filters": {
+        "localDate": "2026-12-15",
+        "amountCents": 8101
+      }
+    }
+  },
+  "body": {
+    "requestId": "589d1e38-b00a-48e4-b710-a5f866ffa58a",
+    "outcome": "INSUFFICIENT_EVIDENCE",
+    "attemptId": null,
+    "status": null,
+    "reasonCode": null,
+    "asOf": "2026-12-15T21:52:03.909016Z",
+    "message": "Nenhuma tentativa correspondente foi encontrada na consulta.",
+    "nextAction": "REVIEW_SUPPORT_DRAFT",
+    "evidence": [],
+    "mode": "RULES",
+    "realModelStages": [],
+    "candidates": [],
+    "candidatesHasMore": false,
+    "candidatesNextCursor": null,
+    "supportDraft": {
+      "reference": "589d1e38-b00a-48e4-b710-a5f866ffa58a",
+      "occurredAt": "2026-12-15T21:52:03.909016Z",
+      "facts": [
+        "Nenhuma tentativa correspondente foi encontrada na consulta."
+      ],
+      "gap": "Não há evidência para confirmar o motivo.",
+      "question": "O atendimento pode verificar a tentativa relatada?"
+    }
+  }
+}

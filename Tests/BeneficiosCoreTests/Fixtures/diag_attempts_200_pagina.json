@@ -1,0 +1,29 @@
+{
+  "_meta": {
+    "endpoint": "GET /v1/attempts",
+    "status": 200,
+    "contentType": "application/json",
+    "stackSha": "a6b830e",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "Página com nextCursor opaco."
+  },
+  "body": {
+    "asOf": "2026-12-15T21:53:05.956003Z",
+    "items": [
+      {
+        "reasonCode": null,
+        "attemptId": "4545af65-8606-4191-836a-eae751d43f41",
+        "occurredAt": "2026-12-15T21:51:01.004719Z",
+        "amountCents": 20000
+      },
+      {
+        "reasonCode": null,
+        "attemptId": "400f1bfb-4258-44b3-8c76-58e575788066",
+        "occurredAt": "2026-12-15T21:51:00.930626Z",
+        "amountCents": 8200
+      }
+    ],
+    "nextCursor": "djE6MTc5NzM3MTQ2MDkzMDYyNjo0MDBmMWJmYi00MjU4LTQ0YjMtOGM3Ni01OGU1NzU3ODgwNjY"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses",
+    "status": 200,
+    "contentType": "application/json",
+    "stackSha": "a6b830e",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "C: pendência — STATUS_ONLY, sem OTP.",
+    "request": {
+      "attemptId": "4545af65-8606-4191-836a-eae751d43f41",
+      "question": "O que aconteceu com a compra?"
+    }
+  },
+  "body": {
+    "requestId": "e4e2e764-1fda-4f50-bbd0-f90c711277fa",
+    "outcome": "STATUS_ONLY",
+    "attemptId": "4545af65-8606-4191-836a-eae751d43f41",
+    "status": "PENDING_CONFIRMATION",
+    "reasonCode": null,
+    "asOf": "2026-12-15T21:52:03.826148Z",
+    "message": "A compra de R$ 200,00 aguarda confirmação. Consulte o fluxo oficial no app.",
+    "nextAction": "OPEN_OFFICIAL_FLOW",
+    "evidence": [
+      {
+        "id": "80753112-4ab3-40b6-b170-959ca970b353",
+        "type": "DECISION",
+        "fields": [
+          "status",
+          "amountCents"
+        ]
+      }
+    ],
+    "mode": "RULES",
+    "realModelStages": [],
+    "candidates": [],
+    "candidatesHasMore": false,
+    "candidatesNextCursor": null,
+    "supportDraft": null
+  }
+}

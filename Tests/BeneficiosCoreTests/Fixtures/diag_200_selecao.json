@@ -1,0 +1,48 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses",
+    "status": 200,
+    "contentType": "application/json",
+    "stackSha": "a6b830e",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "F: duas tentativas no dia => NEEDS_SELECTION.",
+    "request": {
+      "question": "O que aconteceu com a compra?",
+      "filters": {
+        "localDate": "2026-12-15",
+        "amountCents": 8100
+      }
+    }
+  },
+  "body": {
+    "requestId": "b446a6a5-5311-4642-b6bd-06e0c8a73d29",
+    "outcome": "NEEDS_SELECTION",
+    "attemptId": null,
+    "status": null,
+    "reasonCode": null,
+    "asOf": null,
+    "message": "Confirme a tentativa ou consulte as demais opções antes de continuar.",
+    "nextAction": "SELECT_ATTEMPT",
+    "evidence": [],
+    "mode": "RULES",
+    "realModelStages": [],
+    "candidates": [
+      {
+        "reasonCode": null,
+        "attemptId": "2c583208-b745-4655-9a81-99cad43ec442",
+        "occurredAt": "2026-12-15T21:51:00.897326Z",
+        "amountCents": 8100
+      },
+      {
+        "reasonCode": null,
+        "attemptId": "f77bf5a6-2374-44d8-b7b7-7deab8c6d9d7",
+        "occurredAt": "2026-12-15T21:51:00.886460Z",
+        "amountCents": 8100
+      }
+    ],
+    "candidatesHasMore": false,
+    "candidatesNextCursor": null,
+    "supportDraft": null
+  }
+}
