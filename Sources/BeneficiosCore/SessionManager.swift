@@ -140,17 +140,27 @@ public final class SessionManager: @unchecked Sendable {
 
         do {
             let renewed = try await task.value
-            let installed: Bool = lock.withLock {
-                guard generation == gen else { return false }
+            enum Install { case stale, alreadyInstalled, installed, identityMismatch }
+            let outcome: Install = lock.withLock {
+                guard generation == gen else { return .stale }
                 if refreshTask?.generation == gen { refreshTask = nil }
-                if session?.accessToken == renewed.accessToken { return true }
-                guard session?.userId == renewed.userId else { return false }
+                if session?.accessToken == renewed.accessToken { return .alreadyInstalled }
+                guard session?.userId == renewed.userId else { return .identityMismatch }
                 session = renewed
-                return true
+                return .installed
             }
-            guard installed else { throw APIError.sessionExpired }
-            try? store.save(renewed) // Keychain falhou: a sessão segue em memória; no próximo boot, novo login.
-            return renewed
+            switch outcome {
+            case .stale:
+                throw APIError.sessionExpired // sessão encerrada/trocada durante a renovação: não encerra a nova
+            case .identityMismatch:
+                end() // identidade divergente: encerra já (memória + Keychain + observadores), por segurança
+                throw APIError.sessionExpired
+            case .alreadyInstalled:
+                return renewed // outro chamador da mesma tarefa já instalou e persistiu
+            case .installed:
+                try? store.save(renewed) // Keychain falhou: a sessão segue em memória; no próximo boot, novo login.
+                return renewed
+            }
         } catch APIError.sessionExpired {
             let isCurrent = lock.withLock { generation == gen }
             if isCurrent { end() }

@@ -315,7 +315,8 @@ final class IntelligenceAPITests: XCTestCase {
             XCTAssertNil(text.range(of: #"eyJ[A-Za-z0-9_-]{10,}"#, options: .regularExpression), "JWT em \(file)")
             if let json = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
                let body = json["body"] {
-                for case let entry as [String: Any] in (body as? [[String: Any]]) ?? [body as? [String: Any] ?? [:]] {
+                let entries: [[String: Any]] = (body as? [[String: Any]]) ?? [(body as? [String: Any]) ?? [:]]
+                for entry in entries {
                     for key in ["codigo", "refreshToken"] where entry[key] != nil {
                         XCTAssertEqual(entry[key] as? String, "<redacted>", "\(key) em \(file)")
                     }

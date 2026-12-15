@@ -14,6 +14,7 @@ import pathlib
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -77,8 +78,10 @@ def main():
     ap.add_argument("--otp-ttl-seconds", type=int, required=True)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    if not a.base_url.startswith(("http://127.0.0.1", "http://localhost")):
-        sys.exit("[ERRO] somente API local")
+    target = urllib.parse.urlparse(a.base_url)
+    if target.scheme != "http" or target.hostname not in {"127.0.0.1", "localhost"} or target.username or target.path not in {"", "/"}:
+        sys.exit("[ERRO] somente API local (http://127.0.0.1 ou http://localhost, sem caminho/credencial)")
+    a.base_url = a.base_url.rstrip("/")
     b, rec = a.base_url, Recorder(a.out, a.backend_sha)
 
     def login(user):

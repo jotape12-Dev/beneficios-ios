@@ -11,7 +11,7 @@ final class SessionManagerTests: XCTestCase {
                 userId: user ?? self.user, refreshToken: refresh, refreshExpiresAt: refresh == nil ? nil : t0.addingTimeInterval(refreshIn))
     }
 
-    func manager(_ initial: Session?, api: MockBeneficiosAPI, store: InMemorySessionStore? = nil) -> (SessionManager, InMemorySessionStore) {
+    func manager(_ initial: Session?, api: MockBeneficiosAPI, store: (any SessionStore)? = nil) -> (SessionManager, any SessionStore) {
         let s = store ?? InMemorySessionStore(initialSession: initial)
         let t0 = self.t0
         return (SessionManager(store: s, now: { t0 }, refresher: { try await api.refresh(refreshToken: $0) }), s)
@@ -188,10 +188,42 @@ final class SessionManagerTests: XCTestCase {
     func testRefreshForDifferentUserIsRejected() async throws {
         let api = MockBeneficiosAPI()
         api.enqueueRefresh(.success(session("x", refresh: "rt-x", user: UUID())))
-        let (m, _) = manager(session("a1", expiresIn: 10), api: api)
+        let (m, store) = manager(session("a1", expiresIn: 10), api: api)
+        let ended = expectation(description: "onSessionEnded")
+        m.onSessionEnded { ended.fulfill() }
         do { _ = try await m.validSession(); XCTFail() } catch { XCTAssertEqual(error as? APIError, .sessionExpired) }
+        await fulfillment(of: [ended], timeout: 1)
         XCTAssertNil(m.currentSession)
+        XCTAssertNil(store.load(), "IOS-1: Keychain limpo na divergência de identidade")
     }
+
+    /// IOS-2: chamadores concorrentes da mesma renovação persistem uma única vez.
+    func testConcurrentRefreshPersistsOnce() async throws {
+        let api = MockBeneficiosAPI()
+        api.enqueueRefresh(.success(session("a2", refresh: "rt-2", expiresIn: 900)))
+        api.setRefreshGate { try? await Task.sleep(nanoseconds: 50_000_000) }
+        let store = CountingStore(initialSession: session("a1", expiresIn: 10))
+        let (m, _) = manager(nil, api: api, store: store)
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<6 { group.addTask { _ = try await m.validSession() } }
+            try await group.waitForAll()
+        }
+        XCTAssertEqual(store.saves, 1)
+    }
+}
+
+final class CountingStore: SessionStore, @unchecked Sendable {
+    private let inner: InMemorySessionStore
+    private let countLock = NSLock()
+    private var _saves = 0
+    var saves: Int { countLock.withLock { _saves } }
+    init(initialSession: Session?) { inner = InMemorySessionStore(initialSession: initialSession) }
+    func load() -> Session? { inner.load() }
+    func save(_ session: Session) throws {
+        countLock.withLock { _saves += 1 }
+        try inner.save(session)
+    }
+    func clear() -> Bool { inner.clear() }
 }
 
 actor Counter {
