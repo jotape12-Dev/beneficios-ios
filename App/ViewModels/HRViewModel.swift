@@ -30,6 +30,8 @@ final class HRViewModel {
         Money.parse(amountInput)
     }
 
+    var amountHelp: String? { AmountInput.help(for: amountInput) }
+
     var canSubmit: Bool {
         !isSubmitting && parsedWalletId != nil && parsedAmountCents != nil
     }
@@ -40,11 +42,11 @@ final class HRViewModel {
         lastReceipt = nil
 
         guard let carteiraId = parsedWalletId else {
-            errorMessage = "Informe um UUID de carteira válido."
+            errorMessage = AmountInput.walletHelp
             return
         }
         guard let valorCentavos = parsedAmountCents, valorCentavos > 0 else {
-            errorMessage = "Informe um valor maior que zero (ex.: 500,00)."
+            errorMessage = AmountInput.help(for: amountInput) ?? AmountInput.formatHelp
             return
         }
 

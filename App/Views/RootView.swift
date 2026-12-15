@@ -3,6 +3,7 @@ import BeneficiosCore
 
 struct RootView: View {
     @Bindable var root: RootViewModel
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -23,6 +24,10 @@ struct RootView: View {
         .task(id: root.app.session?.accessToken) {
             _ = root.app.validateActiveSession()
         }
+        .onChange(of: scenePhase) { _, phase in
+            // Ao voltar a ativo, confere a expiração e volta ao login se preciso.
+            if phase == .active { _ = root.app.validateActiveSession() }
+        }
     }
 
     @ViewBuilder
@@ -35,6 +40,20 @@ struct RootView: View {
         case .rh:
             if let vm = root.hr { HRView(model: vm) }
         }
+    }
+}
+
+struct ConfigErrorView: View {
+    let error: APIConfigurationError
+
+    var body: some View {
+        ContentUnavailableView(
+            "Configuração inválida",
+            systemImage: "exclamationmark.triangle",
+            description: Text(error == .insecureURL
+                ? "A URL da API precisa usar https neste build."
+                : "A URL da API (API_BASE_URL) está ausente ou inválida.")
+        )
     }
 }
 

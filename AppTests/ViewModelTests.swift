@@ -249,9 +249,17 @@ final class HRViewModelTests: XCTestCase {
         vm.walletIdInput = "xyz"; vm.amountInput = "10"
         XCTAssertFalse(vm.canSubmit)
         await vm.submitCredit()
-        XCTAssertNotNil(vm.errorMessage)
-        vm.walletIdInput = Fx.walletA.uuidString; vm.amountInput = "0"
+        XCTAssertEqual(vm.errorMessage, "Informe um identificador de carteira válido (UUID).")
+        vm.walletIdInput = Fx.walletA.uuidString
+        for bad in ["10.500", "1.000"] {
+            vm.amountInput = bad
+            XCTAssertEqual(vm.amountHelp, "Use vírgula para centavos: 1.000,00 ou 1000")
+            await vm.submitCredit()
+            XCTAssertEqual(vm.errorMessage, "Use vírgula para centavos: 1.000,00 ou 1000", bad)
+        }
+        vm.amountInput = "0"
         await vm.submitCredit()
+        XCTAssertEqual(vm.errorMessage, "O valor deve ser maior que zero.")
         XCTAssertTrue(api.recordedCredits.isEmpty)
     }
 
@@ -277,6 +285,8 @@ final class MerchantViewModelTests: XCTestCase {
         return vm
     }
 
+    private func refill(_ vm: MerchantViewModel, _ amount: String = "25,50") { vm.amountInput = amount }
+
     func testRetryAfter503AndNetworkUsesSameKeyThenNewKeyAfter201() async {
         let api = MockBeneficiosAPI()
         api.enqueuePurchase(.failure(APIError.lockTimeout))
@@ -291,6 +301,8 @@ final class MerchantViewModelTests: XCTestCase {
         await vm.submitPurchase()
         XCTAssertNil(vm.purchaseError)
         XCTAssertEqual(vm.lastPurchaseReceipt?.lancamentoId, 10)
+        XCTAssertEqual(vm.amountInput, "")   // U3: valor limpo após 201
+        refill(vm)
         await vm.submitPurchase() // nova compra após 201
         let keys = api.recordedPurchases.map(\.idempotencyKey)
         XCTAssertEqual(keys.count, 4)
@@ -322,6 +334,28 @@ final class MerchantViewModelTests: XCTestCase {
         XCTAssertNotEqual(keys[0], keys[1])
     }
 
+    /// N2: alreadyInFlight (Core) é no-op para a UI: sem mensagem de erro e sem reset da chave.
+    func testAlreadyInFlightFromCoreIsSilentNoOp() async {
+        let api = MockBeneficiosAPI()
+        let (stream, release) = AsyncStream<Void>.makeStream()
+        api.setPurchaseGate { for await _ in stream { break } }
+        api.enqueuePurchase(.success(Fx.purchase(20)))
+        let shared = PurchaseAttempt()
+        let a = MerchantViewModel(api: api, purchaseAttempt: shared, onSessionExpired: { XCTFail() })
+        let b = MerchantViewModel(api: api, purchaseAttempt: shared, onSessionExpired: { XCTFail() })
+        for vm in [a, b] { vm.walletIdInput = Fx.walletA.uuidString; vm.amountInput = "25,50" }
+        let first = Task { await a.submitPurchase() }
+        while api.recordedPurchases.isEmpty { await Task.yield() }
+        await b.submitPurchase()           // o Core recusa: já há envio em voo
+        XCTAssertNil(b.purchaseError)
+        XCTAssertFalse(b.canRetrySameKey)
+        XCTAssertNil(b.lastPurchaseReceipt)
+        release.yield(())
+        await first.value
+        XCTAssertEqual(api.recordedPurchases.count, 1)
+        XCTAssertEqual(a.lastPurchaseReceipt?.lancamentoId, 20)
+    }
+
     func testChangingAmountAfterUncertainFailureUsesNewKey() async {
         let api = MockBeneficiosAPI()
         api.enqueuePurchase(.failure(APIError.lockTimeout))
@@ -337,10 +371,17 @@ final class MerchantViewModelTests: XCTestCase {
     func testPurchaseValidationAndNoApiCall() async {
         let api = MockBeneficiosAPI()
         let vm = make(api)
-        vm.amountInput = "10.500"   // ambíguo
-        XCTAssertFalse(vm.canSubmitPurchase)
-        await vm.submitPurchase()
-        XCTAssertNotNil(vm.purchaseError)
+        for bad in ["10.500", "1.000"] {   // ambíguos (U1)
+            vm.amountInput = bad
+            XCTAssertFalse(vm.canSubmitPurchase)
+            XCTAssertEqual(vm.amountHelp, "Use vírgula para centavos: 1.000,00 ou 1000", bad)
+            await vm.submitPurchase()
+            XCTAssertEqual(vm.purchaseError, "Use vírgula para centavos: 1.000,00 ou 1000", bad)
+        }
+        vm.amountInput = "0,00"
+        XCTAssertEqual(vm.amountHelp, "O valor deve ser maior que zero.")
+        vm.amountInput = "1.000,00"; XCTAssertNil(vm.amountHelp)
+        vm.amountInput = ""; XCTAssertNil(vm.amountHelp)
         vm.amountInput = "10"; vm.walletIdInput = "abc"
         await vm.submitPurchase()
         XCTAssertTrue(api.recordedPurchases.isEmpty)
@@ -352,7 +393,7 @@ final class MerchantViewModelTests: XCTestCase {
         api.enqueuePurchase(.success(Fx.purchase(2)))
         api.enqueuePurchase(.success(Fx.purchase(2)))  // replay idempotente
         let vm = make(api)
-        await vm.submitPurchase(); await vm.submitPurchase(); await vm.submitPurchase()
+        await vm.submitPurchase(); refill(vm); await vm.submitPurchase(); refill(vm); await vm.submitPurchase()
         XCTAssertEqual(vm.sessionHistory.map(\.lancamentoId), [2, 1])
     }
 
@@ -441,5 +482,186 @@ final class ErrorMessageMapperTests: XCTestCase {
         XCTAssertEqual(CategoryLabel.text(for: "ALIMENTACAO"), "Alimentação")
         XCTAssertEqual(CategoryLabel.text(for: "OUTRA"), "OUTRA")
         XCTAssertEqual(Fx.walletB.lowercasedString, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")
+    }
+}
+
+// MARK: - Revisão da UI (U1–U6, N2)
+
+private final class StubbornStore: SessionStore, @unchecked Sendable {
+    var session: Session?
+    var failSave = false
+    init(_ s: Session?) { session = s }
+    func load() -> Session? { session }
+    func save(_ s: Session) throws { if failSave { throw SessionStoreError.encodingFailure }; session = s }
+    func clear() -> Bool { false }   // exclusão sempre falha: o token "ficou"
+}
+
+/// API que suspende `statement` até ser liberada (teste de refresh vs. loadNextPage).
+private final class StatementGateAPI: BeneficiosAPI, @unchecked Sendable {
+    struct Step { let gate: AsyncStream<Void>; let page: StatementPage }
+    private let lock = NSLock()
+    private var steps: [Step]
+    private(set) var calls: [Int] = []
+    init(_ steps: [Step]) { self.steps = steps }
+    func statement(page: Int, size: Int) async throws -> StatementPage {
+        let step: Step = lock.withLock { calls.append(page); return steps.removeFirst() }
+        for await _ in step.gate { break }
+        return step.page
+    }
+    var callCount: Int { lock.withLock { calls.count } }
+    func login(username: String, password: String) async throws -> Session { throw APIError.network }
+    func balances() async throws -> [WalletBalance] { [] }
+    func credit(carteiraId: UUID, valorCentavos: Int64) async throws -> CreditReceipt { throw APIError.network }
+    func purchase(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> PurchaseReceipt { throw APIError.network }
+    func reverse(compraId: Int64) async throws -> ReversalReceipt { throw APIError.network }
+}
+
+@MainActor
+final class ReviewFixesTests: XCTestCase {
+    // (a) clear() que não apaga: o estado em memória é zerado de qualquer forma
+    func testLogoutAnd401ZeroMemoryEvenIfStoreClearFails() {
+        let store = StubbornStore(Fx.session())
+        let vm = AppViewModel(sessionStore: store, nowProvider: { Fx.now })
+        XCTAssertNotNil(vm.session)
+        vm.logout()
+        XCTAssertNil(vm.session)
+        let vm2 = AppViewModel(sessionStore: StubbornStore(Fx.session()), nowProvider: { Fx.now })
+        vm2.handleSessionExpired()
+        XCTAssertNil(vm2.session)
+    }
+
+    // U2: o 401 de uma sessão antiga não desloga a sessão nova
+    func testStale401DoesNotLogOutNewSession() async {
+        let api = MockBeneficiosAPI()
+        let (stream, release) = AsyncStream<Void>.makeStream()
+        api.setPurchaseGate { for await _ in stream { break } }
+        api.enqueuePurchase(.failure(APIError.sessionExpired))
+        let tokenA = Session(accessToken: "A", expiresAt: Fx.now.addingTimeInterval(3600), perfil: .estabelecimento, userId: Fx.userId)
+        let tokenB = Session(accessToken: "B", expiresAt: Fx.now.addingTimeInterval(3600), perfil: .estabelecimento, userId: Fx.userId)
+        let root = RootViewModel(api: api, sessionStore: InMemorySessionStore(initialSession: tokenA), now: { Fx.now })
+        let mA = root.merchant!
+        mA.walletIdInput = Fx.walletA.uuidString; mA.amountInput = "10,00"
+        let inFlight = Task { await mA.submitPurchase() }
+        while api.recordedPurchases.isEmpty { await Task.yield() }
+        root.logout()
+        api.enqueueLogin(.success(tokenB))
+        root.login.username = "e"; root.login.password = "p"
+        await root.login.submit()
+        XCTAssertEqual(root.app.session?.accessToken, "B")
+        release.yield(())
+        await inFlight.value
+        XCTAssertEqual(root.app.session?.accessToken, "B")
+        XCTAssertNotNil(root.merchant)
+    }
+
+    func testHandleSessionExpiredFromOtherSessionIsIgnored() {
+        let vm = AppViewModel(sessionStore: InMemorySessionStore(initialSession: Fx.session()), nowProvider: { Fx.now })
+        let other = Session(accessToken: "old", expiresAt: Fx.now.addingTimeInterval(3600), perfil: .colaborador, userId: Fx.userId)
+        vm.handleSessionExpired(from: other)
+        XCTAssertNotNil(vm.session)
+        vm.handleSessionExpired(from: Fx.session())
+        XCTAssertNil(vm.session)
+    }
+
+    // (b) duplo toque no mesmo ViewModel com gate: uma só requisição, sem erro
+    func testDoubleTapWithGateSendsOneRequest() async {
+        let api = MockBeneficiosAPI()
+        let (stream, release) = AsyncStream<Void>.makeStream()
+        api.setPurchaseGate { for await _ in stream { break } }
+        api.enqueuePurchase(.success(Fx.purchase(30)))
+        let vm = MerchantViewModel(api: api, onSessionExpired: { XCTFail() })
+        vm.walletIdInput = Fx.walletA.uuidString; vm.amountInput = "25,50"
+        let first = Task { await vm.submitPurchase() }
+        while api.recordedPurchases.isEmpty { await Task.yield() }
+        await vm.submitPurchase()
+        XCTAssertNil(vm.purchaseError)
+        release.yield(())
+        await first.value
+        XCTAssertEqual(api.recordedPurchases.count, 1)
+        XCTAssertEqual(vm.sessionHistory.count, 1)
+        XCTAssertEqual(vm.amountInput, "")
+    }
+
+    // N2: reset durante o voo => resultado antigo descartado (superseded) sem mensagem
+    func testSupersededResultIsSilentNoOp() async {
+        let api = MockBeneficiosAPI()
+        let (stream, release) = AsyncStream<Void>.makeStream()
+        api.setPurchaseGate { for await _ in stream { break } }
+        api.enqueuePurchase(.success(Fx.purchase(40)))
+        let vm = MerchantViewModel(api: api, onSessionExpired: { XCTFail() })
+        vm.walletIdInput = Fx.walletA.uuidString; vm.amountInput = "25,50"
+        let t = Task { await vm.submitPurchase() }
+        while api.recordedPurchases.isEmpty { await Task.yield() }
+        vm.resetPurchaseAttempt()
+        release.yield(())
+        await t.value
+        XCTAssertNil(vm.purchaseError)
+        XCTAssertNil(vm.lastPurchaseReceipt)
+        XCTAssertTrue(vm.sessionHistory.isEmpty)
+    }
+
+    // (c) página antiga em voo não é anexada após refresh; refreshes concorrentes
+    func testStaleNextPageDiscardedAfterRefreshAndLoadingFlagHoldsUntilLast() async {
+        let g1 = AsyncStream<Void>.makeStream(), g2 = AsyncStream<Void>.makeStream(), g3 = AsyncStream<Void>.makeStream()
+        let api = StatementGateAPI([
+            .init(gate: g1.stream, page: Fx.page([5, 4], number: 0, totalPages: 2)),   // primeira carga
+            .init(gate: g2.stream, page: Fx.page([3, 2], number: 1, totalPages: 2)),   // próxima página (antiga)
+            .init(gate: g3.stream, page: Fx.page([9], number: 0, totalPages: 1))       // refresh
+        ])
+        let vm = CollaboratorViewModel(api: api, pageSize: 2, onSessionExpired: { XCTFail() })
+        g1.continuation.yield(())
+        await vm.loadStatementFirstPage()
+        let next = Task { await vm.loadNextPage() }
+        while api.callCount < 2 { await Task.yield() }
+        let refresh = Task { await vm.loadStatementFirstPage() }
+        while api.callCount < 3 { await Task.yield() }
+        g3.continuation.yield(())
+        await refresh.value
+        XCTAssertEqual(vm.entries.map(\.id), [9])
+        g2.continuation.yield(())      // a página antiga chega depois
+        await next.value
+        XCTAssertEqual(vm.entries.map(\.id), [9])
+        XCTAssertFalse(vm.hasMorePages)
+    }
+
+    func testConcurrentRefreshesKeepLoadingFlag() async {
+        let g1 = AsyncStream<Void>.makeStream(), g2 = AsyncStream<Void>.makeStream()
+        let api = StatementGateAPI([
+            .init(gate: g1.stream, page: Fx.page([1], number: 0, totalPages: 1)),
+            .init(gate: g2.stream, page: Fx.page([2], number: 0, totalPages: 1))
+        ])
+        let vm = CollaboratorViewModel(api: api, onSessionExpired: { XCTFail() })
+        let a = Task { await vm.loadStatementFirstPage() }
+        while api.callCount < 1 { await Task.yield() }
+        let b = Task { await vm.loadStatementFirstPage() }
+        while api.callCount < 2 { await Task.yield() }
+        g2.continuation.yield(())
+        await b.value
+        XCTAssertEqual(vm.entries.map(\.id), [2])
+        // a ainda em voo: o indicador não pode ter zerado cedo
+        XCTAssertTrue(vm.isLoadingStatement)
+        g1.continuation.yield(())
+        await a.value
+        XCTAssertFalse(vm.isLoadingStatement)
+        XCTAssertEqual(vm.entries.map(\.id), [2])   // o resultado velho não sobrescreve o novo
+    }
+
+    // (d) falha ao guardar a sessão
+    func testLoginSaveFailureShowsUsefulMessage() async {
+        let api = MockBeneficiosAPI()
+        api.enqueueLogin(.success(Fx.session()))
+        let store = StubbornStore(nil); store.failSave = true
+        let vm = LoginViewModel(api: api, sessionStore: store) { _ in XCTFail() }
+        vm.username = "u"; vm.password = "p"
+        await vm.submit()
+        XCTAssertEqual(vm.errorMessage, "Não foi possível guardar a sessão com segurança. Tente de novo.")
+    }
+
+    func testAmountInputHelpTable() {
+        XCTAssertNil(AmountInput.help(for: ""))
+        XCTAssertNil(AmountInput.help(for: "10,5"))
+        XCTAssertEqual(AmountInput.help(for: "abc"), AmountInput.formatHelp)
+        XCTAssertEqual(AmountInput.help(for: "10,999"), AmountInput.formatHelp)
+        XCTAssertEqual(AmountInput.help(for: "0"), AmountInput.positiveHelp)
     }
 }

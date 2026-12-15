@@ -1,4 +1,5 @@
 import SwiftUI
+import BeneficiosCore
 
 struct LoginView: View {
     @Bindable var model: LoginViewModel
@@ -27,7 +28,7 @@ struct LoginView: View {
                     Button {
                         Task { await model.submit() }
                     } label: {
-                        if model.isLoading { ProgressView() } else { Text("Entrar") }
+                        if model.isLoading { ProgressView().accessibilityLabel("Entrando") } else { Text("Entrar") }
                     }
                     .disabled(!model.canSubmit)
                 }
@@ -39,4 +40,8 @@ struct LoginView: View {
             .navigationTitle("Benefícios")
         }
     }
+}
+
+#Preview {
+    LoginView(model: LoginViewModel(api: MockBeneficiosAPI(), sessionStore: InMemorySessionStore()) { _ in }, notice: nil)
 }

@@ -14,7 +14,9 @@ final class CollaboratorViewModel {
     private(set) var balancesError: String?
 
     private(set) var entries: [StatementEntry] = []
-    private(set) var isLoadingStatement: Bool = false
+    private var firstPageLoads = 0
+    private var statementGeneration = 0
+    var isLoadingStatement: Bool { firstPageLoads > 0 }
     private(set) var isLoadingMore: Bool = false
     private(set) var statementError: String?
     private(set) var loadMoreError: String?
@@ -57,13 +59,16 @@ final class CollaboratorViewModel {
     }
 
     func loadStatementFirstPage() async {
-        isLoadingStatement = true
+        firstPageLoads += 1
+        statementGeneration += 1
+        let generation = statementGeneration
         statementError = nil
         loadMoreError = nil
-        defer { isLoadingStatement = false }
+        defer { firstPageLoads -= 1 }
 
         do {
             let page = try await api.statement(page: 0, size: pageSize)
+            guard generation == statementGeneration else { return }   // refresh mais novo venceu
             entries = page.content
             currentPage = page.number
             totalPages = page.totalPages
@@ -81,8 +86,10 @@ final class CollaboratorViewModel {
         defer { isLoadingMore = false }
 
         let nextPage = currentPage + 1
+        let generation = statementGeneration
         do {
             let page = try await api.statement(page: nextPage, size: pageSize)
+            guard generation == statementGeneration else { return }   // refresh ocorreu: descarta página antiga
             // A9: paginação por offset; deduplica por id ao anexar.
             let known = Set(entries.map(\.id))
             entries.append(contentsOf: page.content.filter { !known.contains($0.id) })

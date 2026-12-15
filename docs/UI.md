@@ -13,10 +13,10 @@ Login → roteamento pelo claim `perfil` do JWT (só roteamento; a autorização
 carregando (ProgressView), vazio (texto), erro (mensagem pt-BR + "Tentar novamente"), sucesso (recibo).
 
 ## Sessão
-Keychain via Core. Ao iniciar/foco: expirada (margem 30 s) → limpa e volta ao login com aviso. 401 em rota autenticada → mesmo caminho. 401 no login = "Usuário ou senha inválidos." Logout e 401 chamam `PurchaseAttempt.reset()`.
+Keychain via Core. Ao iniciar e ao voltar a ativo (`scenePhase == .active`): expirada (margem 30 s, `Session.isExpired`) → limpa e volta ao login com aviso. 401 em rota autenticada → mesmo caminho, mas só vale para a sessão que originou a requisição (logout+login rápido não desloga a sessão nova). Se a exclusão do Keychain falhar, o estado em memória é zerado de qualquer forma. 401 no login = "Usuário ou senha inválidos." Logout e 401 chamam `PurchaseAttempt.reset()`.
 
 ## Idempotência (compra)
-Chave nasce na primeira tentativa e é reutilizada em 503, rede, 5xx e resposta ilegível (resultado incerto); botão vira "Tentar novamente". Chave nova após 201, mudança de carteira/valor ou erro definitivo. Duplo toque ignorado (ViewModel + `PurchaseAttempt`). A UI não afirma distinguir replay de primeira execução.
+Chave nasce na primeira tentativa e é reutilizada em 503, rede, 5xx e resposta ilegível (resultado incerto); botão vira "Tentar novamente". Chave nova após 201, mudança de carteira/valor ou erro definitivo. Duplo toque ignorado (ViewModel + `PurchaseAttempt`); `alreadyInFlight` e `superseded` (envio antigo após reset) são no-op: sem mensagem e sem reset. Após 201 o valor é limpo (o carteiraId permanece) para um novo toque não recobrar. A UI não afirma distinguir replay de primeira execução.
 Limite: se o resultado for incerto e o usuário alterar o valor e depois voltar ao original, a chave é nova e pode haver compra duplicada real.
 
 ## Textos de erro (pt-BR, sem detalhe técnico)
@@ -29,9 +29,27 @@ Limite: se o resultado for incerto e o usuário alterar o valor e depois voltar 
 | 409 (estorno) | Esta compra já foi estornada. |
 | 422 compra (A17) | Compra não permitida: saldo insuficiente ou categoria incompatível. |
 | 422 estorno | `detail` do backend ("Somente lançamentos de compra podem ser estornados") |
+| 409 (compra) | Conflito na requisição: esta tentativa já foi usada com outros dados. Inicie uma nova compra. |
+| valor inválido/ambíguo | Use vírgula para centavos: 1.000,00 ou 1000 (ex.: "1.000" e "10.500" são ambíguos) |
+| valor zero | O valor deve ser maior que zero. |
+| falha ao guardar sessão | Não foi possível guardar a sessão com segurança. Tente de novo. |
 | 503 | O sistema está ocupado no momento. Tente novamente. |
 | rede | Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente. |
 | 5xx/decoding | Erro temporário no servidor… / Resposta inesperada do servidor… |
 
 ## Acessibilidade
 Rótulos em campos e botões, Dynamic Type nativo. Sem auditoria completa de VoiceOver (limite declarado).
+
+## Estorno
+Ação financeira irreversível: botão "Estornar" (histórico e por ID) pede confirmação em alerta.
+
+## Configuração
+`API_BASE_URL` via `APIConfiguration` (https obrigatório fora de Debug). Configuração inválida mostra tela de erro; nunca cai em localhost.
+
+## Previews
+`#Preview` com `MockBeneficiosAPI` em Login, Colaborador, Estabelecimento e RH.
+
+## Limites
+- Com o aparelho bloqueado o Keychain (`WhenUnlockedThisDeviceOnly`) não responde; o app só chama a API em primeiro plano.
+- Se o resultado de uma compra for descartado por `superseded` (logout/401 durante o envio), a compra pode ter sido efetivada no servidor.
+- `DateFormatter` pt-BR formatado só na exibição; nenhuma data é comparada por igualdade exata.

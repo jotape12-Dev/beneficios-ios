@@ -32,7 +32,7 @@ final class AppViewModel {
         }
 
         if isExpired(stored) {
-            sessionStore.clear()
+            _ = sessionStore.clear()  // falha de exclusão não impede limpar o estado em memória
             session = nil
             sessionNotice = "Sua sessão expirou. Faça login novamente."
         } else {
@@ -46,15 +46,22 @@ final class AppViewModel {
         self.sessionNotice = nil
     }
 
+    /// U2: ignora o 401 de uma requisição iniciada por OUTRA sessão (logout+login rápido).
+    func handleSessionExpired(from origin: Session) {
+        guard let current = session,
+              current.userId == origin.userId, current.accessToken == origin.accessToken else { return }
+        handleSessionExpired()
+    }
+
     func handleSessionExpired() {
-        sessionStore.clear()
+        _ = sessionStore.clear()  // falha de exclusão não impede limpar o estado em memória
         session = nil
         sessionNotice = "Sua sessão expirou. Faça login novamente."
         onSessionEnded?()
     }
 
     func logout() {
-        sessionStore.clear()
+        _ = sessionStore.clear()  // falha de exclusão não impede limpar o estado em memória
         session = nil
         sessionNotice = nil
         onSessionEnded?()
@@ -70,6 +77,6 @@ final class AppViewModel {
     }
 
     private func isExpired(_ session: Session) -> Bool {
-        session.expiresAt.timeIntervalSince(nowProvider()) <= expirationMarginSeconds
+        session.isExpired(at: nowProvider(), margin: expirationMarginSeconds)
     }
 }

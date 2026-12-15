@@ -31,6 +31,7 @@ final class LoginViewModel {
     }
 
     func submit() async {
+        guard !isLoading else { return }
         let trimmedUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedUser.isEmpty, !password.isEmpty else {
             errorMessage = "Informe usuário e senha para entrar."
@@ -43,7 +44,12 @@ final class LoginViewModel {
 
         do {
             let session = try await api.login(username: trimmedUser, password: password)
-            try sessionStore.save(session)
+            do {
+                try sessionStore.save(session)
+            } catch {
+                errorMessage = "Não foi possível guardar a sessão com segurança. Tente de novo."
+                return
+            }
             password = ""
             onAuthenticated(session)
         } catch {

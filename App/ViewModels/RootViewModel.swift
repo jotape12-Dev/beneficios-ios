@@ -27,20 +27,25 @@ final class RootViewModel {
         buildRoleModels()
     }
 
-    /// Instância real: Keychain + URLSessionBeneficiosAPI; API_BASE_URL vem do Info.plist (xcconfig).
-    static func live() -> RootViewModel {
+    /// Instância real: Keychain + URLSessionBeneficiosAPI. A URL vem de APIConfiguration (https
+    /// obrigatório fora de Debug); configuração inválida NÃO cai em localhost: devolve erro para a UI.
+    static func live() -> Result<RootViewModel, APIConfigurationError> {
+        let base: URL
+        do { base = try APIConfiguration.baseURL() }
+        catch let error as APIConfigurationError { return .failure(error) }
+        catch { return .failure(.missingOrInvalidURL) }
         let store = KeychainSessionStore()
-        let urlString = Bundle.main.object(forInfoDictionaryKey: "API_BASE_URL") as? String ?? "http://localhost:8080"
-        let base = URL(string: urlString) ?? URL(string: "http://localhost:8080")!
         let api = URLSessionBeneficiosAPI(baseURL: base, tokenProvider: { store.load()?.accessToken })
-        return RootViewModel(api: api, sessionStore: store)
+        return .success(RootViewModel(api: api, sessionStore: store))
     }
 
     func buildRoleModels() {
         guard let session = app.session else { return }
         guard builtFor != session.userId || collaborator == nil && merchant == nil && hr == nil else { return }
         builtFor = session.userId
-        let expired: () -> Void = { [weak self] in self?.app.handleSessionExpired() }
+        // U2: o 401 só vale para a sessão que originou a requisição.
+        let origin = session
+        let expired: () -> Void = { [weak self] in self?.app.handleSessionExpired(from: origin) }
         collaborator = nil; merchant = nil; hr = nil
         switch session.perfil {
         case .colaborador: collaborator = CollaboratorViewModel(api: api, onSessionExpired: expired)

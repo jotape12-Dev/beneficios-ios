@@ -32,7 +32,7 @@ struct CollaboratorView: View {
                                 Image(systemName: model.copiedWalletId == wallet.carteiraId ? "checkmark" : "doc.on.doc")
                             }
                             .buttonStyle(.borderless)
-                            .accessibilityLabel("Copiar identificador da carteira")
+                            .accessibilityLabel("Copiar identificador da carteira \(CategoryLabel.text(for: wallet.categoria))")
                         }
                     }
                 }
@@ -59,7 +59,7 @@ struct CollaboratorView: View {
                     Button {
                         Task { await model.loadNextPage() }
                     } label: {
-                        if model.isLoadingMore { ProgressView() } else { Text("Carregar mais") }
+                        if model.isLoadingMore { ProgressView().accessibilityLabel("Carregando mais") } else { Text("Carregar mais") }
                     }
                     .disabled(model.isLoadingMore)
                 }
@@ -95,4 +95,15 @@ struct StatementRow: View {
         }
         .accessibilityElement(children: .combine)
     }
+}
+
+#Preview {
+    let api = MockBeneficiosAPI()
+    let wallet = WalletBalance(carteiraId: UUID(), categoria: "REFEICAO", saldoCentavos: 12345)
+    api.enqueueBalances(.success([wallet]))
+    api.enqueueStatement(.success(StatementPage(
+        content: [StatementEntry(id: 1, carteiraId: wallet.carteiraId, tipo: .credito, valorCentavos: 50000,
+                                 estabelecimentoId: nil, lancamentoEstornadoId: nil, criadoEm: Date())],
+        number: 0, size: 20, totalElements: 1, totalPages: 1)))
+    return NavigationStack { CollaboratorView(model: CollaboratorViewModel(api: api, onSessionExpired: {})) }
 }

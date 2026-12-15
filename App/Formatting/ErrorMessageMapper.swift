@@ -74,6 +74,20 @@ enum ErrorMessageMapper {
     }
 }
 
+enum AmountInput {
+    static let formatHelp = "Use vírgula para centavos: 1.000,00 ou 1000"
+    static let positiveHelp = "O valor deve ser maior que zero."
+    static let walletHelp = "Informe um identificador de carteira válido (UUID)."
+
+    /// Texto de ajuda inline: nil quando vazio ou válido. Desacoplado da regra "> 0".
+    static func help(for text: String) -> String? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty || Money.parse(t) != nil { return nil }
+        let onlyZeros = t.allSatisfy { "0.,".contains($0) } && t.contains("0")
+        return onlyZeros ? positiveHelp : formatHelp
+    }
+}
+
 enum CategoryLabel {
     static func text(for raw: String) -> String {
         switch raw.uppercased() {

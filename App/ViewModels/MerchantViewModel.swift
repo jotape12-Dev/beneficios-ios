@@ -51,6 +51,8 @@ final class MerchantViewModel {
         Money.parse(amountInput)
     }
 
+    var amountHelp: String? { AmountInput.help(for: amountInput) }
+
     var canSubmitPurchase: Bool {
         !isSubmittingPurchase && parsedWalletId != nil && parsedAmountCents != nil
     }
@@ -80,11 +82,11 @@ final class MerchantViewModel {
         lastPurchaseReceipt = nil
 
         guard let carteiraId = parsedWalletId else {
-            purchaseError = "Informe um UUID de carteira válido."
+            purchaseError = AmountInput.walletHelp
             return
         }
         guard let valorCentavos = parsedAmountCents, valorCentavos > 0 else {
-            purchaseError = "Informe um valor maior que zero (ex.: 25,50)."
+            purchaseError = AmountInput.help(for: amountInput) ?? AmountInput.formatHelp
             return
         }
 
@@ -98,6 +100,7 @@ final class MerchantViewModel {
                 using: api
             )
             lastPurchaseReceipt = receipt
+            amountInput = ""   // U3: um segundo toque não recobra o mesmo valor
             if !sessionHistory.contains(where: { $0.lancamentoId == receipt.lancamentoId }) {
                 sessionHistory.insert(
                     SessionPurchaseItem(
@@ -110,7 +113,8 @@ final class MerchantViewModel {
                 )
             }
         } catch {
-            if let e = error as? PurchaseAttemptError, e == .alreadyInFlight { return }
+            // N2: alreadyInFlight e superseded (geração antiga) são no-op: sem mensagem e sem reset.
+            if error is PurchaseAttemptError { return }
             if ErrorMessageMapper.isSessionExpired(error) { handleExpired(); return }
             canRetrySameKey = ErrorMessageMapper.isRetryablePurchaseError(error)
             purchaseError = ErrorMessageMapper.message(for: error, context: .purchase)
