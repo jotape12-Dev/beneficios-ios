@@ -1,0 +1,16 @@
+{
+  "_meta": {
+    "endpoint": "POST /compras",
+    "status": 400,
+    "contentType": "application/problem+json;charset=UTF-8",
+    "datePrecisionDigits": [],
+    "backendSha": "30b10168d31f8629e1e269ce6ffc55e8054463a5",
+    "notes": "Header Idempotency-Key ausente."
+  },
+  "body": {
+    "detail": "Idempotency-Key deve conter de 1 a 128 caracteres não brancos",
+    "instance": "/compras",
+    "status": 400,
+    "title": "Bad Request"
+  }
+}

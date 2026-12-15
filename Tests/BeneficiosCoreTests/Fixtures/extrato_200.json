@@ -1,0 +1,51 @@
+{
+  "_meta": {
+    "endpoint": "GET /carteiras/me/extrato",
+    "status": 200,
+    "contentType": "application/json",
+    "datePrecisionDigits": [
+      6
+    ],
+    "backendSha": "30b10168d31f8629e1e269ce6ffc55e8054463a5",
+    "notes": "Contém CREDITO, DEBITO e ESTORNO (NON_NULL: campos nulos omitidos)."
+  },
+  "body": {
+    "content": [
+      {
+        "id": 4,
+        "carteiraId": "10000000-0000-0000-0000-000000000001",
+        "tipo": "ESTORNO",
+        "valorCentavos": 2000,
+        "estabelecimentoId": "00000000-0000-0000-0000-000000000003",
+        "lancamentoEstornadoId": 3,
+        "criadoEm": "2026-12-15T03:39:47.657171Z"
+      },
+      {
+        "id": 3,
+        "carteiraId": "10000000-0000-0000-0000-000000000001",
+        "tipo": "DEBITO",
+        "valorCentavos": 2000,
+        "estabelecimentoId": "00000000-0000-0000-0000-000000000003",
+        "criadoEm": "2026-12-15T03:39:39.509065Z"
+      },
+      {
+        "id": 2,
+        "carteiraId": "10000000-0000-0000-0000-000000000002",
+        "tipo": "CREDITO",
+        "valorCentavos": 2500,
+        "criadoEm": "2026-12-15T03:39:39.480812Z"
+      },
+      {
+        "id": 1,
+        "carteiraId": "10000000-0000-0000-0000-000000000001",
+        "tipo": "CREDITO",
+        "valorCentavos": 5000,
+        "criadoEm": "2026-12-15T03:39:39.468753Z"
+      }
+    ],
+    "number": 0,
+    "size": 20,
+    "totalElements": 4,
+    "totalPages": 1
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "_meta": {
+    "endpoint": "GET /carteiras/me/saldo",
+    "status": 403,
+    "contentType": "application/problem+json;charset=UTF-8",
+    "datePrecisionDigits": [],
+    "backendSha": "30b10168d31f8629e1e269ce6ffc55e8054463a5",
+    "notes": "RH tentando rota de COLABORADOR (filtro sem instance, sem type)."
+  },
+  "body": {
+    "detail": "Acesso negado",
+    "status": 403,
+    "title": "Forbidden"
+  }
+}

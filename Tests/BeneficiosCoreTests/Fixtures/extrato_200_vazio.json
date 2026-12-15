@@ -1,0 +1,17 @@
+{
+  "_meta": {
+    "endpoint": "GET /carteiras/me/extrato",
+    "status": 200,
+    "contentType": "application/json",
+    "datePrecisionDigits": [],
+    "backendSha": "30b10168d31f8629e1e269ce6ffc55e8054463a5",
+    "notes": "Extrato vazio (colaborador.outro)."
+  },
+  "body": {
+    "content": [],
+    "number": 0,
+    "size": 20,
+    "totalElements": 0,
+    "totalPages": 0
+  }
+}

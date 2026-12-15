@@ -1,0 +1,15 @@
+{
+  "_meta": {
+    "endpoint": "POST /carteiras/{id}/creditos",
+    "status": 201,
+    "contentType": "application/json",
+    "datePrecisionDigits": [],
+    "backendSha": "30b10168d31f8629e1e269ce6ffc55e8054463a5",
+    "notes": "Crédito RH na carteira REFEICAO."
+  },
+  "body": {
+    "lancamentoId": 1,
+    "carteiraId": "10000000-0000-0000-0000-000000000001",
+    "valorCentavos": 5000
+  }
+}

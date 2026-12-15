@@ -1,0 +1,22 @@
+{
+  "_meta": {
+    "endpoint": "GET /carteiras/me/saldo",
+    "status": 200,
+    "contentType": "application/json",
+    "datePrecisionDigits": [],
+    "backendSha": "30b10168d31f8629e1e269ce6ffc55e8054463a5",
+    "notes": "2 carteiras (ALIMENTACAO e REFEICAO) de colaborador.demo."
+  },
+  "body": [
+    {
+      "carteiraId": "10000000-0000-0000-0000-000000000002",
+      "categoria": "ALIMENTACAO",
+      "saldoCentavos": 2500
+    },
+    {
+      "carteiraId": "10000000-0000-0000-0000-000000000001",
+      "categoria": "REFEICAO",
+      "saldoCentavos": 5000
+    }
+  ]
+}

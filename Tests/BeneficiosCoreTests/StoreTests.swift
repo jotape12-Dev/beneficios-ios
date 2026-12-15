@@ -32,7 +32,28 @@ final class StoreTests: XCTestCase {
         try store.save(a); XCTAssertEqual(store.load(), a)
         try store.save(b); XCTAssertEqual(store.load(), b)
         store.clear(); XCTAssertNil(store.load())
-        store.clear() // idempotente (errSecItemNotFound)
+        XCTAssertTrue(store.clear()) // idempotente (errSecItemNotFound)
+
+        // P1: atributo de acessibilidade gravado
+        try store.save(a)
+        var attrs: CFTypeRef?
+        XCTAssertEqual(SecItemCopyMatching([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                            kSecAttrAccount as String: "t", kSecReturnAttributes as String: true] as CFDictionary, &attrs), errSecSuccess)
+        let accessible = (attrs as? [String: Any])?[kSecAttrAccessible as String] as? String
+        XCTAssertEqual(accessible, kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String)
+        XCTAssertTrue(store.clear()); XCTAssertNil(store.load())
+
+        // P7: JSON VÁLIDO com perfil inválido / uid inválido => limpa e devolve nil
+        let bad = [#"{"accessToken":"t","expiresAt":1,"perfil":"ADMIN","userId":"11111111-2222-3333-4444-555555555555"}"#,
+                   #"{"accessToken":"t","expiresAt":1,"perfil":"RH","userId":"nao-uuid"}"#]
+        for json in bad {
+            let item: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                       kSecAttrAccount as String: "t", kSecValueData as String: Data(json.utf8)]
+            XCTAssertEqual(SecItemAdd(item as CFDictionary, nil), errSecSuccess)
+            XCTAssertNil(store.load())
+            XCTAssertEqual(SecItemCopyMatching([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                                kSecAttrAccount as String: "t"] as CFDictionary, nil), errSecItemNotFound, "limpou")
+        }
 
         // corrompido: grava lixo direto e espera limpeza
         let junk: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,

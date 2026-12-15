@@ -1,0 +1,17 @@
+{
+  "_meta": {
+    "endpoint": "POST /auth/login",
+    "status": 200,
+    "contentType": "application/json",
+    "datePrecisionDigits": [
+      9
+    ],
+    "backendSha": "30b10168d31f8629e1e269ce6ffc55e8054463a5",
+    "notes": "accessToken substituído por <redacted>; expiresAt real do backend (Instant com nanossegundos)."
+  },
+  "body": {
+    "accessToken": "<redacted>",
+    "tokenType": "Bearer",
+    "expiresAt": "2026-12-15T04:39:39.189127856Z"
+  }
+}

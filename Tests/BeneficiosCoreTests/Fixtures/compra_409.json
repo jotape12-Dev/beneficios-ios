@@ -1,0 +1,16 @@
+{
+  "_meta": {
+    "endpoint": "POST /compras",
+    "status": 409,
+    "contentType": "application/problem+json;charset=UTF-8",
+    "datePrecisionDigits": [],
+    "backendSha": "30b10168d31f8629e1e269ce6ffc55e8054463a5",
+    "notes": "Mesma Idempotency-Key com valor diferente."
+  },
+  "body": {
+    "detail": "Idempotency-Key já foi usada com outra requisição",
+    "instance": "/compras",
+    "status": 409,
+    "title": "Conflict"
+  }
+}

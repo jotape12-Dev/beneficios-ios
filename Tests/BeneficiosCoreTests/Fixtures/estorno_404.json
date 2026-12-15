@@ -1,0 +1,16 @@
+{
+  "_meta": {
+    "endpoint": "POST /compras/{id}/estorno",
+    "status": 404,
+    "contentType": "application/problem+json;charset=UTF-8",
+    "datePrecisionDigits": [],
+    "backendSha": "30b10168d31f8629e1e269ce6ffc55e8054463a5",
+    "notes": "Compra inexistente."
+  },
+  "body": {
+    "detail": "Compra não encontrada",
+    "instance": "/compras/99999999/estorno",
+    "status": 404,
+    "title": "Not Found"
+  }
+}

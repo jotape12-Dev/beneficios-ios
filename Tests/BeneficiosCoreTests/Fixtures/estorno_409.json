@@ -1,0 +1,16 @@
+{
+  "_meta": {
+    "endpoint": "POST /compras/{id}/estorno",
+    "status": 409,
+    "contentType": "application/problem+json;charset=UTF-8",
+    "datePrecisionDigits": [],
+    "backendSha": "30b10168d31f8629e1e269ce6ffc55e8054463a5",
+    "notes": "Segundo estorno da mesma compra."
+  },
+  "body": {
+    "detail": "Compra já estornada",
+    "instance": "/compras/3/estorno",
+    "status": 409,
+    "title": "Conflict"
+  }
+}

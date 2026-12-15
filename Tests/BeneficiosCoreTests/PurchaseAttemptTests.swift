@@ -81,19 +81,47 @@ final class PurchaseAttemptTests: XCTestCase {
         XCTAssertFalse(a.isInFlight)
     }
 
-    func testResetDuringFlightDoesNotEraseLaterKey() async {
+    /// A em voo -> reset -> B começa e define chave -> A termina -> chave/estado de B intactos.
+    func testResetDuringFlightThenNewSubmitKeepsLaterKeyAndDiscardsOldResult() async {
         let api = MockBeneficiosAPI(); let a = PurchaseAttempt()
-        api.enqueuePurchase(.failure(APIError.conflict("x")))
+        api.enqueuePurchase(.failure(APIError.conflict("antigo")))   // resultado de A
+        api.enqueuePurchase(.failure(APIError.network))              // resultado de B (mantém chave)
+        let (streamA, contA) = AsyncStream<Void>.makeStream()
+        let startedA = expectation(description: "A em voo")
+        api.setPurchaseGate { startedA.fulfill(); for await _ in streamA { break } }
+        let first = Task { await self.submit(a, api, value: 1000) }
+        await fulfillment(of: [startedA], timeout: 5)
+
+        a.reset()                                  // logout/401: libera inFlight
+        XCTAssertFalse(a.isInFlight)
+        XCTAssertNil(a.currentIdempotencyKey)
+
+        api.setPurchaseGate(nil)                   // B não suspende
+        let b = await submit(a, api, value: 2000)  // B começa na hora
+        XCTAssertEqual(b.failureError as? APIError, .network)
+        let keyB = a.currentIdempotencyKey
+        XCTAssertNotNil(keyB)
+
+        contA.yield()                              // A termina (geração antiga)
+        let resultA = await first.value
+        XCTAssertEqual(resultA.failureError as? PurchaseAttemptError, .superseded)
+        XCTAssertEqual(a.currentIdempotencyKey, keyB, "chave de B intacta")
+        XCTAssertFalse(a.isInFlight)
+        XCTAssertEqual(api.recordedPurchases.count, 2)
+        XCTAssertNotEqual(api.recordedPurchases[0].idempotencyKey, api.recordedPurchases[1].idempotencyKey)
+    }
+
+    func testOldSuccessAfterResetIsDiscarded() async {
+        let api = MockBeneficiosAPI(); let a = PurchaseAttempt()
+        api.enqueuePurchase(.success(TestSupport.receipt()))
         let (stream, cont) = AsyncStream<Void>.makeStream()
         let started = expectation(description: "em voo")
         api.setPurchaseGate { started.fulfill(); for await _ in stream { break } }
         let first = Task { await self.submit(a, api) }
         await fulfillment(of: [started], timeout: 5)
-        a.reset() // logout durante o voo
-        cont.yield()
-        _ = await first.value
-        XCTAssertNil(a.currentIdempotencyKey)
-        XCTAssertFalse(a.isInFlight)
+        a.reset(); cont.yield()
+        let old = await first.value
+        XCTAssertEqual(old.failureError as? PurchaseAttemptError, .superseded)
     }
 }
 

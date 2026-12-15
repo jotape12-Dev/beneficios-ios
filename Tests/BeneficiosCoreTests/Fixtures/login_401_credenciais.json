@@ -1,0 +1,16 @@
+{
+  "_meta": {
+    "endpoint": "POST /auth/login",
+    "status": 401,
+    "contentType": "application/problem+json;charset=UTF-8",
+    "datePrecisionDigits": [],
+    "backendSha": "30b10168d31f8629e1e269ce6ffc55e8054463a5",
+    "notes": "ProblemDetail sem campo type."
+  },
+  "body": {
+    "detail": "Usuário ou senha inválidos",
+    "instance": "/auth/login",
+    "status": 401,
+    "title": "Unauthorized"
+  }
+}
