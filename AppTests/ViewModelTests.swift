@@ -387,6 +387,26 @@ final class MerchantViewModelTests: XCTestCase {
         XCTAssertTrue(api.recordedPurchases.isEmpty)
     }
 
+    /// M7: 202 é pendência sem débito — não vira recibo nem entra no histórico de estorno.
+    func testPendingPurchaseIsNotReceiptNorHistory() async {
+        let api = MockBeneficiosAPI()
+        let pending = PendingPurchase(compraPendenteId: UUID(), expiraEm: Fx.now.addingTimeInterval(300))
+        api.enqueuePurchaseResult(.success(.pending(pending)))
+        let vm = make(api)
+        await vm.submitPurchase()
+        XCTAssertEqual(vm.lastPendingPurchase, pending)
+        XCTAssertNil(vm.lastPurchaseReceipt)
+        XCTAssertNil(vm.purchaseError)
+        XCTAssertTrue(vm.sessionHistory.isEmpty)
+        XCTAssertEqual(vm.amountInput, "")
+    }
+
+    func testOtpErrorMessagesAreDistinct() {
+        let messages = [APIError.confirmationCodeInvalid, .confirmationExpired, .confirmationExhausted, .sessionExpired]
+            .map { ErrorMessageMapper.message(for: $0, context: .purchase) }
+        XCTAssertEqual(Set(messages).count, 4)
+    }
+
     func testSuccessAddsToSessionHistoryNewestFirstWithoutDuplicates() async {
         let api = MockBeneficiosAPI()
         api.enqueuePurchase(.success(Fx.purchase(1)))
@@ -516,7 +536,7 @@ private final class StatementGateAPI: BeneficiosAPI, @unchecked Sendable {
     func login(username: String, password: String) async throws -> Session { throw APIError.network }
     func balances() async throws -> [WalletBalance] { [] }
     func credit(carteiraId: UUID, valorCentavos: Int64) async throws -> CreditReceipt { throw APIError.network }
-    func purchase(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> PurchaseReceipt { throw APIError.network }
+    func purchase(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> PurchaseResult { throw APIError.network }
     func reverse(compraId: Int64) async throws -> ReversalReceipt { throw APIError.network }
 }
 
@@ -660,7 +680,7 @@ private final class HookAPI: BeneficiosAPI, @unchecked Sendable {
     func balances() async throws -> [WalletBalance] { tick(); return try await onBalances!() }
     func statement(page: Int, size: Int) async throws -> StatementPage { tick(); return try await onStatement!() }
     func credit(carteiraId: UUID, valorCentavos: Int64) async throws -> CreditReceipt { throw APIError.network }
-    func purchase(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> PurchaseReceipt { throw APIError.network }
+    func purchase(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> PurchaseResult { throw APIError.network }
     func reverse(compraId: Int64) async throws -> ReversalReceipt { tick(); return try await onReverse!() }
 }
 

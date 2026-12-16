@@ -1,0 +1,279 @@
+import SwiftUI
+import BeneficiosCore
+
+struct AttemptsListView: View {
+    @Bindable var model: AttemptsViewModel
+
+    var body: some View {
+        List {
+            if model.isLoading && model.items.isEmpty {
+                ProgressView("Carregando tentativas…").accessibilityIdentifier("attempts.loading")
+            } else if let error = model.errorMessage {
+                ErrorBanner(message: error, retryTitle: "Tentar novamente", identifier: "attempts.error") {
+                    Task { await model.loadFirst() }
+                }
+            } else if model.hasLoaded && model.items.isEmpty {
+                ContentUnavailableView("Nenhuma tentativa nos últimos 30 dias", systemImage: "cart",
+                                       description: Text("Compras aprovadas, recusadas e pendentes aparecem aqui."))
+                    .accessibilityIdentifier("attempts.empty")
+            }
+            if let general = model.makeGeneralDiagnosis() {
+                Section {
+                    NavigationLink {
+                        GeneralDiagnosisView(model: general)
+                    } label: {
+                        Label("Perguntar sobre uma compra", systemImage: "questionmark.bubble")
+                    }
+                    .accessibilityIdentifier("attempts.ask")
+                }
+            }
+            ForEach(model.items) { attempt in
+                NavigationLink {
+                    AttemptDetailView(model: model.makeDetail(for: attempt))
+                } label: {
+                    AttemptRow(attempt: attempt)
+                }
+                .accessibilityIdentifier("attempts.row.\(attempt.attemptId.uuidString.lowercased())")
+            }
+            if let error = model.loadMoreError {
+                ErrorBanner(message: error, retryTitle: "Tentar novamente", identifier: "attempts.loadMoreError") {
+                    Task { await model.loadMore() }
+                }
+            }
+            if model.hasMore {
+                Button {
+                    Task { await model.loadMore() }
+                } label: {
+                    if model.isLoadingMore { ProgressView().accessibilityLabel("Carregando mais") } else { Text("Carregar mais") }
+                }
+                .disabled(model.isLoadingMore)
+                .accessibilityIdentifier("attempts.loadMore")
+            }
+            if let asOf = model.asOf {
+                Text("Atualizado em \(DateFormatting.formatPtBR(asOf))").font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("attempts.asOf")
+            }
+        }
+        .navigationTitle("Tentativas recentes")
+        .refreshable { await model.loadFirst() }
+        .task { if !model.hasLoaded { await model.loadFirst() } }
+    }
+}
+
+struct AttemptRow: View {
+    let attempt: AttemptSummary
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: AttemptText.symbol(attempt.status)).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(AttemptText.merchant(attempt.merchantId)).font(.body)
+                Text(DateFormatting.formatPtBR(attempt.occurredAt)).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(Money.format(cents: attempt.amountCents)).font(.body.monospacedDigit())
+                Text(AttemptText.status(attempt.status)).font(.caption.weight(.semibold))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(AttemptText.rowAccessibility(attempt))
+    }
+}
+
+struct AttemptDetailView: View {
+    @State var model: AttemptDetailViewModel
+
+    var body: some View {
+        List {
+            if let h = model.header {
+                Section {
+                    LabeledContent("Situação", value: AttemptText.status(h.status))
+                        .accessibilityIdentifier("attempt.status")
+                    LabeledContent("Valor", value: Money.format(cents: h.amountCents))
+                        .accessibilityIdentifier("attempt.amount")
+                    LabeledContent("Local", value: AttemptText.merchant(h.merchantId))
+                    LabeledContent("Quando", value: DateFormatting.formatPtBR(h.occurredAt))
+                        .accessibilityIdentifier("attempt.occurredAt")
+                    LabeledContent("Carteira usada", value: CategoryLabel.text(for: h.walletCategory))
+                    LabeledContent("Categoria aceita", value: CategoryLabel.text(for: h.acceptedCategory))
+                    if let reason = h.reason {
+                        LabeledContent("Motivo registrado", value: AttemptText.reason(reason))
+                            .accessibilityIdentifier("attempt.reason")
+                    }
+                }
+                if h.status == .pendingConfirmation {
+                    Section {
+                        Label("Esta compra aguarda confirmação no fluxo oficial com o estabelecimento. Nada foi debitado.",
+                              systemImage: "clock")
+                            .accessibilityIdentifier("attempt.pendingNotice")
+                    }
+                }
+            } else {
+                ProgressView("Carregando a tentativa escolhida…").accessibilityIdentifier("attempt.switching")
+            }
+            if let makeAlternatives = model.makeAlternatives {
+                Section {
+                    NavigationLink {
+                        AlternativesView(model: makeAlternatives())
+                    } label: {
+                        Label("Ver alternativas próximas", systemImage: "mappin.and.ellipse")
+                    }
+                    .accessibilityHint("Estabelecimentos que aceitam a sua carteira")
+                    .accessibilityIdentifier("attempt.alternatives")
+                }
+            }
+            if let diagnosis = model.diagnosis {
+                DiagnosisSection(model: diagnosis, decisionDate: model.header?.occurredAt)
+            }
+            if let detail = model.detail, !detail.events.isEmpty {
+                Section("Histórico") {
+                    ForEach(detail.events.sorted { $0.sequence < $1.sequence }) { event in
+                        VStack(alignment: .leading) {
+                            Text(AttemptText.event(event.type))
+                            Text(DateFormatting.formatPtBR(event.occurredAt)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            } else if model.isLoading {
+                ProgressView()
+            } else if let error = model.errorMessage {
+                ErrorBanner(message: error, retryTitle: "Tentar novamente", identifier: "attempt.error") {
+                    Task { await model.load() }
+                }
+            }
+        }
+        .navigationTitle("Tentativa")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await model.load() }
+        .onDisappear { model.diagnosis?.cancel() } // voltar descarta a consulta em voo
+    }
+}
+
+struct DiagnosisSection: View {
+    @Bindable var model: DiagnosisViewModel
+    let decisionDate: Date?
+    @State private var showDetails = false
+
+    var body: some View {
+        Section("Entender esta compra") {
+            switch model.state {
+            case .idle, .failed:
+                TextField("Pergunta (opcional)", text: $model.question, axis: .vertical)
+                    .lineLimit(1...4)
+                    .textInputAutocapitalization(.sentences)
+                    .accessibilityIdentifier("diagnosis.question")
+                Text("Não informe códigos, senhas ou números de cartão.").font(.caption).foregroundStyle(.secondary)
+                if let error = model.questionError {
+                    ErrorBanner(message: error, identifier: "diagnosis.questionError")
+                }
+                if case .failed(let message, let requestId) = model.state {
+                    ErrorBanner(message: message, identifier: "diagnosis.error")
+                    if let requestId { Text("Referência: \(requestId)").font(.caption2.monospaced()).textSelection(.enabled) }
+                }
+                Button("Entender esta compra") { model.ask() }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("diagnosis.ask")
+            case .checking:
+                HStack {
+                    ProgressView()
+                    Text("Verificando o registro da compra…")
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("diagnosis.progress")
+                Button("Cancelar", role: .cancel) { model.cancel() }
+                    .accessibilityIdentifier("diagnosis.cancel")
+            case .answered(let r):
+                answer(r)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func answer(_ r: DiagnosisResponse) -> some View {
+        Text(r.message).font(.body.weight(.semibold))
+            .accessibilityIdentifier("diagnosis.message")
+        if r.outcome == .needsSelection {
+            ForEach(r.candidates) { c in
+                Button {
+                    model.select(c)
+                } label: {
+                    HStack {
+                        Text(DateFormatting.formatPtBR(c.occurredAt))
+                        Spacer()
+                        Text(Money.format(cents: c.amountCents))
+                    }
+                }
+                .accessibilityLabel("Escolher tentativa de \(Money.format(cents: c.amountCents)) em \(DateFormatting.formatPtBR(c.occurredAt))")
+                .accessibilityIdentifier("diagnosis.candidate.\(c.attemptId.uuidString.lowercased())")
+            }
+        }
+        if let step = DiagnosisText.nextStep(r.nextAction) {
+            Label(step, systemImage: "arrow.right.circle").accessibilityIdentifier("diagnosis.nextStep")
+        }
+        if let draft = r.supportDraft, !model.draftDiscarded {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Resumo para o atendimento").font(.headline)
+                Text(draft.plainText).font(.callout).textSelection(.enabled)
+                    .accessibilityIdentifier("diagnosis.draft")
+                HStack {
+                    ShareLink("Compartilhar", item: draft.plainText).accessibilityIdentifier("diagnosis.draft.share")
+                    Spacer()
+                    Button("Descartar", role: .destructive) { model.discardDraft() }
+                        .accessibilityIdentifier("diagnosis.draft.discard")
+                }
+                .buttonStyle(.borderless)
+            }
+        }
+        if let decisionDate {
+            LabeledContent("Data da decisão", value: DateFormatting.formatPtBR(decisionDate))
+                .accessibilityIdentifier("diagnosis.decisionDate")
+        }
+        DisclosureGroup("Detalhes", isExpanded: $showDetails) {
+            if let asOf = r.asOf {
+                LabeledContent("Consultado em", value: DateFormatting.formatPtBR(asOf))
+            }
+            ForEach(Array(r.evidence.enumerated()), id: \.offset) { _, e in
+                LabeledContent("Fonte", value: DiagnosisText.source(e))
+            }
+            LabeledContent("Referência", value: r.requestId).font(.caption.monospaced())
+        }
+        .accessibilityIdentifier("diagnosis.details")
+        Button("Perguntar de novo") { model.ask() }
+            .accessibilityIdentifier("diagnosis.askAgain")
+    }
+}
+
+/// Pergunta sem tentativa definida: o serviço pode pedir escolha (NEEDS_SELECTION) ou não achar evidência.
+struct GeneralDiagnosisView: View {
+    @State var model: DiagnosisViewModel
+
+    var body: some View {
+        List {
+            if model.state == .idle || { if case .failed = model.state { return true }; return false }() {
+                Section {
+                    TextField("Valor (opcional), ex.: 81,00", text: $model.amountInput)
+                        .keyboardType(.decimalPad)
+                        .accessibilityIdentifier("diagnosis.amount")
+                    DatePicker("Data da compra", selection: $model.date, in: ...Date(), displayedComponents: .date)
+                        .accessibilityIdentifier("diagnosis.date")
+                } footer: {
+                    Text("Sem valor, a pergunta vale para as tentativas recentes.")
+                }
+            }
+            if let c = model.selectedCandidate {
+                Section("Tentativa escolhida") {
+                    LabeledContent("Valor", value: Money.format(cents: c.amountCents))
+                        .accessibilityIdentifier("diagnosis.selected.amount")
+                    LabeledContent("Quando", value: DateFormatting.formatPtBR(c.occurredAt))
+                        .accessibilityIdentifier("diagnosis.selected.occurredAt")
+                }
+            }
+            DiagnosisSection(model: model, decisionDate: model.selectedCandidate?.occurredAt)
+        }
+        .navigationTitle("Perguntar sobre uma compra")
+        .navigationBarTitleDisplayMode(.inline)
+        .onDisappear { model.cancel() }
+    }
+}

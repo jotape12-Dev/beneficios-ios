@@ -1,0 +1,19 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses",
+    "status": 422,
+    "contentType": "application/json",
+    "stackSha": "a6b830e",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "Barreira local de segredo: a pergunta com código é recusada sem eco.",
+    "request": {
+      "question": "<pergunta com código fictício>"
+    }
+  },
+  "body": {
+    "requestId": "88643fbb-e48a-43bc-8e1e-a076becb2de7",
+    "code": 422,
+    "message": "Não compartilhe senhas, tokens ou códigos. Reformule a pergunta sem esses dados."
+  }
+}

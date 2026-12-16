@@ -11,16 +11,30 @@ public struct Session: Codable, Equatable, Sendable, CustomStringConvertible, Cu
     public let expiresAt: Date
     public let perfil: Perfil
     public let userId: UUID
+    /// Refresh token opaco e ROTATIVO (`POST /auth/refresh`). Opcional: sessões salvas antes do refresh
+    /// (sem o campo) continuam decodificando e simplesmente exigem novo login ao expirar.
+    public let refreshToken: String?
+    public let refreshExpiresAt: Date?
 
-    public init(accessToken: String, expiresAt: Date, perfil: Perfil, userId: UUID) {
+    public init(accessToken: String, expiresAt: Date, perfil: Perfil, userId: UUID,
+                refreshToken: String? = nil, refreshExpiresAt: Date? = nil) {
         self.accessToken = accessToken
         self.expiresAt = expiresAt
         self.perfil = perfil
         self.userId = userId
+        self.refreshToken = refreshToken
+        self.refreshExpiresAt = refreshExpiresAt
     }
 
     public var description: String {
-        "Session(accessToken: <redacted>, expiresAt: \(expiresAt), perfil: \(perfil.rawValue), userId: \(userId.uuidString.lowercased()))"
+        "Session(accessToken: <redacted>, expiresAt: \(expiresAt), perfil: \(perfil.rawValue), userId: \(userId.uuidString.lowercased()), refreshToken: \(refreshToken == nil ? "nil" : "<redacted>"))"
+    }
+
+    /// Há refresh utilizável em `referenceDate` (com a mesma margem do access token).
+    public func canRefresh(at referenceDate: Date = Date(), margin: TimeInterval = 30) -> Bool {
+        guard let refreshToken, !refreshToken.isEmpty else { return false }
+        guard let refreshExpiresAt else { return true }
+        return refreshExpiresAt.timeIntervalSince(referenceDate) > margin
     }
 
     public var debugDescription: String { description }
@@ -138,6 +152,63 @@ public struct ReversalReceipt: Codable, Equatable, Sendable {
         self.valorCentavos = valorCentavos
         self.criadoEm = criadoEm
     }
+}
+
+/// `202 Accepted` de `POST /compras`: compra de valor alto aguardando OTP. NÃO houve débito.
+public struct PendingPurchase: Codable, Equatable, Sendable {
+    public let compraPendenteId: UUID
+    public let expiraEm: Date
+
+    public init(compraPendenteId: UUID, expiraEm: Date) {
+        self.compraPendenteId = compraPendenteId
+        self.expiraEm = expiraEm
+    }
+}
+
+/// Resultado de `POST /compras`: `201` (débito efetivado) ou `202` (pendente, sem débito).
+public enum PurchaseResult: Equatable, Sendable {
+    case approved(PurchaseReceipt)
+    case pending(PendingPurchase)
+
+    public var receipt: PurchaseReceipt? {
+        if case .approved(let receipt) = self { return receipt }
+        return nil
+    }
+
+    public var pending: PendingPurchase? {
+        if case .pending(let pending) = self { return pending }
+        return nil
+    }
+}
+
+/// Item de `GET /carteiras/me/confirmacoes` (perfil COLABORADOR). Contém o código OTP em claro:
+/// `description` o oculta; nunca registrar nem enviar a outro serviço (assistente/diagnóstico).
+public struct PendingConfirmation: Codable, Equatable, Identifiable, Sendable,
+                                   CustomStringConvertible, CustomDebugStringConvertible {
+    public let compraPendenteId: UUID
+    public let estabelecimentoId: UUID
+    public let categoria: String
+    public let valorCentavos: Int64
+    public let codigo: String
+    public let expiraEm: Date
+
+    public var id: UUID { compraPendenteId }
+
+    public init(compraPendenteId: UUID, estabelecimentoId: UUID, categoria: String, valorCentavos: Int64,
+                codigo: String, expiraEm: Date) {
+        self.compraPendenteId = compraPendenteId
+        self.estabelecimentoId = estabelecimentoId
+        self.categoria = categoria
+        self.valorCentavos = valorCentavos
+        self.codigo = codigo
+        self.expiraEm = expiraEm
+    }
+
+    public var description: String {
+        "PendingConfirmation(compraPendenteId: \(compraPendenteId.uuidString.lowercased()), categoria: \(categoria), valorCentavos: \(valorCentavos), codigo: <redacted>, expiraEm: \(expiraEm))"
+    }
+
+    public var debugDescription: String { description }
 }
 
 /// Corpo de erro do backend. TODOS os campos são opcionais (o backend não envia `type`;

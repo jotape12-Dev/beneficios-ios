@@ -1,3 +1,4 @@
 SLASH = /
 API_BASE_URL = http:$(SLASH)$(SLASH)localhost:8080
 INFOPLIST_FILE = Config/Info-Debug.plist
+DIAGNOSIS_BASE_URL = http:$(SLASH)$(SLASH)localhost:18000

@@ -1,0 +1,17 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses/stream",
+    "status": 401,
+    "contentType": "application/json",
+    "stackSha": "6eb3d81",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "Bearer inválido: 401 JSON antes do stream.",
+    "streaming": true
+  },
+  "body": {
+    "requestId": "f1d3b00a-a752-42fe-849a-d186e9241e83",
+    "code": 401,
+    "message": "Sessão inválida."
+  }
+}

@@ -16,6 +16,7 @@ public enum PurchaseAttemptError: Error, Equatable, Sendable {
 ///
 /// - A chave (UUID minúsculo) é reutilizada em reenvios do mesmo pedido (mesma carteira e valor)
 ///   após resultado incerto: 503, rede/timeout, 500/502/504 e resposta ilegível.
+/// - `202` (pendente) também é 2xx: a chave é liberada; a confirmação usa o `compraPendenteId`, não a chave.
 /// - Nova chave após: 2xx, mudança de carteira/valor, ou erro definitivo
 ///   (400/401/403/404/409/422) seguido de nova ação do usuário.
 /// - Reentrância: `submit` enquanto outro está em voo lança `.alreadyInFlight` sem chamar a API.
@@ -60,7 +61,7 @@ public final class PurchaseAttempt: @unchecked Sendable {
         carteiraId: UUID,
         valorCentavos: Int64,
         using api: BeneficiosAPI
-    ) async throws -> PurchaseReceipt {
+    ) async throws -> PurchaseResult {
         let request = RequestKey(carteiraId: carteiraId, valorCentavos: valorCentavos)
         let (key, gen): (String, Int) = try lock.withLock {
             if inFlight { throw PurchaseAttemptError.alreadyInFlight }
@@ -75,13 +76,13 @@ public final class PurchaseAttempt: @unchecked Sendable {
         }
 
         do {
-            let receipt = try await api.purchase(
+            let result = try await api.purchase(
                 carteiraId: carteiraId,
                 valorCentavos: valorCentavos,
                 idempotencyKey: key
             )
             if !finish(generation: gen, reset: true) { throw PurchaseAttemptError.superseded }
-            return receipt
+            return result
         } catch let error as PurchaseAttemptError {
             throw error
         } catch {
@@ -108,7 +109,8 @@ public final class PurchaseAttempt: @unchecked Sendable {
         switch error {
         case .lockTimeout, .network, .server, .decoding:
             return false
-        case .invalidCredentials, .sessionExpired, .forbidden, .notFound, .validation, .unprocessable, .conflict:
+        case .invalidCredentials, .sessionExpired, .forbidden, .notFound, .validation, .unprocessable, .conflict,
+             .confirmationCodeInvalid, .confirmationExpired, .confirmationExhausted:
             return true
         }
     }

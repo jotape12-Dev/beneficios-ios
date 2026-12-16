@@ -1,0 +1,19 @@
+{
+  "_meta": {
+    "endpoint": "GET /carteiras/me/confirmacoes",
+    "status": 200,
+    "contentType": "application/json",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "Lista do colaborador; codigo <redacted> (a API devolve o OTP em claro)."
+  },
+  "body": [
+    {
+      "compraPendenteId": "ff09fa32-760b-492e-aa5c-3e1b310cf7cb",
+      "estabelecimentoId": "00000000-0000-0000-0000-000000000003",
+      "categoria": "REFEICAO",
+      "valorCentavos": 20000,
+      "codigo": "<redacted>",
+      "expiraEm": "2026-12-15T21:40:19.880282Z"
+    }
+  ]
+}

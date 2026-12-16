@@ -1,0 +1,16 @@
+{
+  "_meta": {
+    "endpoint": "POST /auth/login",
+    "status": 200,
+    "contentType": "application/json",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "Login com refreshToken/refreshExpiresAt (tokens <redacted>)."
+  },
+  "body": {
+    "accessToken": "<redacted>",
+    "tokenType": "Bearer",
+    "expiresAt": "2026-12-15T21:54:57.003418Z",
+    "refreshToken": "<redacted>",
+    "refreshExpiresAt": "2026-12-22T21:39:56.999794Z"
+  }
+}

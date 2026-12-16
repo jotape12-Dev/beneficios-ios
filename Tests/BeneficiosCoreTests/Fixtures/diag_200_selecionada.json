@@ -1,0 +1,41 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses",
+    "status": 200,
+    "contentType": "application/json",
+    "stackSha": "a6b830e",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "F: candidato escolhido.",
+    "request": {
+      "attemptId": "2c583208-b745-4655-9a81-99cad43ec442",
+      "question": "O que aconteceu com a compra?"
+    }
+  },
+  "body": {
+    "requestId": "25011712-ce83-4fdb-a424-ee0b08e6e02a",
+    "outcome": "STATUS_ONLY",
+    "attemptId": "2c583208-b745-4655-9a81-99cad43ec442",
+    "status": "APPROVED",
+    "reasonCode": null,
+    "asOf": "2026-12-15T21:52:03.882024Z",
+    "message": "A compra de R$ 81,00 foi aprovada.",
+    "nextAction": "VIEW_RECEIPT",
+    "evidence": [
+      {
+        "id": "0312838e-cfb4-441e-8745-02f919f553c6",
+        "type": "DECISION",
+        "fields": [
+          "status",
+          "amountCents"
+        ]
+      }
+    ],
+    "mode": "RULES",
+    "realModelStages": [],
+    "candidates": [],
+    "candidatesHasMore": false,
+    "candidatesNextCursor": null,
+    "supportDraft": null
+  }
+}

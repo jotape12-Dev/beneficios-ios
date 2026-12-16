@@ -1,0 +1,17 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses/stream",
+    "status": 200,
+    "contentType": "text/event-stream; charset=utf-8",
+    "stackSha": "6eb3d81",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "A via stream: progress -> result EXPLAINED.",
+    "streaming": true,
+    "request": {
+      "attemptId": "ba68b9ec-1d0f-4a61-971e-cee62b287bae",
+      "question": "O que aconteceu com a compra?"
+    }
+  },
+  "body": "event: progress\ndata: {\"requestId\":\"8a03b01f-6a12-430c-a3b7-e5bfc7ec70ce\",\"stage\":\"CHECKING\"}\n\nevent: result\ndata: {\"requestId\":\"8a03b01f-6a12-430c-a3b7-e5bfc7ec70ce\",\"outcome\":\"EXPLAINED\",\"attemptId\":\"ba68b9ec-1d0f-4a61-971e-cee62b287bae\",\"status\":\"DECLINED\",\"reasonCode\":\"CATEGORY_MISMATCH\",\"asOf\":\"2026-12-15T21:58:30.062411Z\",\"message\":\"A compra de R$ 82,00 foi recusada porque a categoria não era aceita nessa tentativa. A carteira usada era de alimentação. A categoria aceita era refeição.\",\"nextAction\":\"VIEW_ELIGIBLE_CATEGORY\",\"evidence\":[{\"id\":\"25042222-5c7e-4105-a47d-ba0586f6a520\",\"type\":\"DECISION\",\"fields\":[\"status\",\"amountCents\",\"reasonCode\",\"walletCategory\",\"acceptedCategory\"]}],\"mode\":\"RULES\",\"realModelStages\":[],\"candidates\":[],\"candidatesHasMore\":false,\"candidatesNextCursor\":null,\"supportDraft\":null}\n\n"
+}

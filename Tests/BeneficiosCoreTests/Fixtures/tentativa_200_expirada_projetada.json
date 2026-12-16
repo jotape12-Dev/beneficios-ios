@@ -1,0 +1,39 @@
+{
+  "_meta": {
+    "endpoint": "GET /carteiras/me/tentativas/{id}",
+    "status": 200,
+    "contentType": "application/json",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "statusSource PROJECTED_EXPIRY (sem escrita)."
+  },
+  "body": {
+    "attemptId": "f2b66aa6-d40a-4c10-b938-55a7785dcabe",
+    "status": "EXPIRED",
+    "reasonCode": "CONFIRMATION_EXPIRED",
+    "occurredAt": "2026-12-15T21:40:00.195942Z",
+    "amountCents": 20000,
+    "currency": "BRL",
+    "walletCategory": "REFEICAO",
+    "acceptedCategory": "REFEICAO",
+    "merchantId": "00000000-0000-0000-0000-000000000003",
+    "version": 1,
+    "asOf": "2026-12-15T21:40:21.780326Z",
+    "statusSource": "PROJECTED_EXPIRY",
+    "ruleVersion": "purchase-rules/1",
+    "availableCentsAtDecision": null,
+    "ledgerEntryId": null,
+    "reversalLedgerEntryId": null,
+    "pendingExpiresAt": "2026-12-15T21:40:20.195942Z",
+    "events": [
+      {
+        "eventId": "3e3a8620-cc25-4b2d-8a7c-4d66574fffa1",
+        "sequence": 1,
+        "type": "PENDING_CREATED",
+        "status": "PENDING_CONFIRMATION",
+        "reasonCode": null,
+        "occurredAt": "2026-12-15T21:40:00.195942Z",
+        "recordedAt": "2026-12-15T21:40:00.211061Z"
+      }
+    ]
+  }
+}

@@ -5,7 +5,11 @@ final class PurchaseAttemptTests: XCTestCase {
     let cart = TestSupport.uid
 
     func submit(_ a: PurchaseAttempt, _ api: MockBeneficiosAPI, value: Int64 = 1000) async -> Result<PurchaseReceipt, Error> {
-        do { return .success(try await a.submit(carteiraId: cart, valorCentavos: value, using: api)) } catch { return .failure(error) }
+        do {
+            let result = try await a.submit(carteiraId: cart, valorCentavos: value, using: api)
+            guard let receipt = result.receipt else { return .failure(APIError.decoding) }
+            return .success(receipt)
+        } catch { return .failure(error) }
     }
 
     func testDefaultKeyIsLowercaseUUID() async {

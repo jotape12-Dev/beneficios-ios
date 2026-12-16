@@ -1,0 +1,16 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses/stream",
+    "status": 200,
+    "contentType": "text/event-stream; charset=utf-8",
+    "stackSha": "6eb3d81",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "Sem seletor: result NEEDS_SELECTION.",
+    "streaming": true,
+    "request": {
+      "question": "Por que minha compra não passou?"
+    }
+  },
+  "body": "event: progress\ndata: {\"requestId\":\"2e006166-c869-4683-ae12-6405b6a5fac8\",\"stage\":\"CHECKING\"}\n\nevent: result\ndata: {\"requestId\":\"2e006166-c869-4683-ae12-6405b6a5fac8\",\"outcome\":\"NEEDS_SELECTION\",\"attemptId\":null,\"status\":null,\"reasonCode\":null,\"asOf\":null,\"message\":\"Confirme a tentativa ou consulte as demais opções antes de continuar.\",\"nextAction\":\"SELECT_ATTEMPT\",\"evidence\":[],\"mode\":\"RULES\",\"realModelStages\":[],\"candidates\":[{\"reasonCode\":null,\"attemptId\":\"7d6c1c4d-5787-4b30-b475-326f153fbf8b\",\"occurredAt\":\"2026-12-15T21:58:02.160323Z\",\"amountCents\":20000},{\"reasonCode\":null,\"attemptId\":\"f36106aa-9cf2-4bcb-ab01-a88ed9a04944\",\"occurredAt\":\"2026-12-15T21:58:02.122199Z\",\"amountCents\":8200},{\"reasonCode\":null,\"attemptId\":\"8a12481e-70ff-4823-97b2-debe91143d09\",\"occurredAt\":\"2026-12-15T21:58:02.109220Z\",\"amountCents\":8100},{\"reasonCode\":null,\"attemptId\":\"c93ef435-0712-49c5-8075-2476ef6e6540\",\"occurredAt\":\"2026-12-15T21:58:02.103640Z\",\"amountCents\":8100},{\"reasonCode\":null,\"attemptId\":\"1ebebaba-4648-4afc-a5d8-9516d759e4d2\",\"occurredAt\":\"2026-12-15T21:58:02.074739Z\",\"amountCents\":5000}],\"candidatesHasMore\":true,\"candidatesNextCursor\":\"djE6MTc5NzM3MTg4MjA3NDczOToxZWJlYmFiYS00NjQ4LTRhZmMtYTVkOC05NTE2ZDc1OWU0ZDI\",\"supportDraft\":null}\n\n"
+}

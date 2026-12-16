@@ -1,0 +1,13 @@
+{
+  "_meta": {
+    "endpoint": "POST /compras",
+    "status": 202,
+    "contentType": "application/json",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "Pendente de OTP (valor >= limite); sem débito."
+  },
+  "body": {
+    "compraPendenteId": "ff09fa32-760b-492e-aa5c-3e1b310cf7cb",
+    "expiraEm": "2026-12-15T21:40:19.880282Z"
+  }
+}

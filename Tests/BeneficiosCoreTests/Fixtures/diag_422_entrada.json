@@ -1,0 +1,24 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses",
+    "status": 422,
+    "contentType": "application/json",
+    "stackSha": "a6b830e",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "attemptId e filters juntos (proibido pelo contrato).",
+    "request": {
+      "question": "O que aconteceu com a compra?",
+      "attemptId": "342c96ab-dd20-4de9-9f2b-d71f2904f7f0",
+      "filters": {
+        "localDate": "2026-12-15",
+        "amountCents": 8100
+      }
+    }
+  },
+  "body": {
+    "requestId": "ce7b7df6-eacd-427b-8dee-158894da3358",
+    "code": 422,
+    "message": "Entrada inválida."
+  }
+}

@@ -3,9 +3,21 @@ import BeneficiosCore
 
 struct CollaboratorView: View {
     @Bindable var model: CollaboratorViewModel
+    var attempts: AttemptsViewModel?
 
     var body: some View {
         List {
+            if let attempts {
+                Section {
+                    NavigationLink {
+                        AttemptsListView(model: attempts)
+                    } label: {
+                        Label("Tentativas recentes", systemImage: "list.bullet.rectangle")
+                    }
+                    .accessibilityHint("Compras aprovadas, recusadas e pendentes, independente do extrato")
+                    .accessibilityIdentifier("collaborator.attempts")
+                }
+            }
             Section("Saldos") {
                 if model.isLoadingBalances && model.balances.isEmpty {
                     ProgressView("Carregando saldos…")

@@ -1,0 +1,14 @@
+{
+  "_meta": {
+    "endpoint": "POST /compras/{id}/confirmar",
+    "status": 401,
+    "contentType": "application/problem+json;charset=UTF-8",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "Sem Bearer: 401 do filtro de segurança na MESMA rota (sem instance)."
+  },
+  "body": {
+    "detail": "Autenticação necessária",
+    "status": 401,
+    "title": "Unauthorized"
+  }
+}

@@ -35,7 +35,7 @@ struct RootView: View {
     private func content(for session: Session) -> some View {
         switch session.perfil {
         case .colaborador:
-            if let vm = root.collaborator { CollaboratorView(model: vm) }
+            if let vm = root.collaborator { CollaboratorView(model: vm, attempts: root.attempts) }
         case .estabelecimento:
             if let vm = root.merchant { MerchantView(model: vm) }
         case .rh:

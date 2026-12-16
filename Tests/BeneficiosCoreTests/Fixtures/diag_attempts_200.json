@@ -1,0 +1,65 @@
+{
+  "_meta": {
+    "endpoint": "GET /v1/attempts",
+    "status": 200,
+    "contentType": "application/json",
+    "stackSha": "a6b830e",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "Projeção mínima (reasonCode sempre null)."
+  },
+  "body": {
+    "asOf": "2026-12-15T21:53:05.940538Z",
+    "items": [
+      {
+        "reasonCode": null,
+        "attemptId": "4545af65-8606-4191-836a-eae751d43f41",
+        "occurredAt": "2026-12-15T21:51:01.004719Z",
+        "amountCents": 20000
+      },
+      {
+        "reasonCode": null,
+        "attemptId": "400f1bfb-4258-44b3-8c76-58e575788066",
+        "occurredAt": "2026-12-15T21:51:00.930626Z",
+        "amountCents": 8200
+      },
+      {
+        "reasonCode": null,
+        "attemptId": "2c583208-b745-4655-9a81-99cad43ec442",
+        "occurredAt": "2026-12-15T21:51:00.897326Z",
+        "amountCents": 8100
+      },
+      {
+        "reasonCode": null,
+        "attemptId": "f77bf5a6-2374-44d8-b7b7-7deab8c6d9d7",
+        "occurredAt": "2026-12-15T21:51:00.886460Z",
+        "amountCents": 8100
+      },
+      {
+        "reasonCode": null,
+        "attemptId": "9db4d631-e63b-4fb4-baf2-98a765c5b5ea",
+        "occurredAt": "2026-12-15T21:51:00.843680Z",
+        "amountCents": 5000
+      },
+      {
+        "reasonCode": null,
+        "attemptId": "342c96ab-dd20-4de9-9f2b-d71f2904f7f0",
+        "occurredAt": "2026-12-15T21:51:00.735117Z",
+        "amountCents": 20000
+      },
+      {
+        "reasonCode": null,
+        "attemptId": "1d1ec6e1-4342-474d-8ae1-519446c0ea08",
+        "occurredAt": "2026-12-15T21:51:00.673052Z",
+        "amountCents": 8200
+      },
+      {
+        "reasonCode": null,
+        "attemptId": "85e532ed-3dc1-42d8-b0c3-13d53bb25a9d",
+        "occurredAt": "2026-12-15T21:51:00.639289Z",
+        "amountCents": 8200
+      }
+    ],
+    "nextCursor": null
+  }
+}

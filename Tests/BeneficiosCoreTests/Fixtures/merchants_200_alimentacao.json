@@ -1,0 +1,211 @@
+{
+  "_meta": {
+    "endpoint": "GET /v1/merchants/nearby",
+    "status": 200,
+    "contentType": "application/json",
+    "stackSha": "406d411",
+    "javaSha": "f73fd24",
+    "query": {
+      "category": "ALIMENTACAO",
+      "lat": "-23.55",
+      "lon": "-46.64",
+      "radiusM": "2000"
+    },
+    "notes": "Categoria ALIMENTACAO."
+  },
+  "body": {
+    "items": [
+      {
+        "merchantId": "3c9e1208-26ae-43ec-b630-d7000fabe280",
+        "name": "Armazém Oeste 45",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Parque Cedro",
+        "approximateDistanceM": 500,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "8752d4cc-654a-4a5b-8eea-9579968a5815",
+        "name": "Despensa Sul 37",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Bairro Aurora",
+        "approximateDistanceM": 500,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "45139f21-b722-4572-ba99-1355a9a2e0d2",
+        "name": "Despensa da Praça 47",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Centro Cívico",
+        "approximateDistanceM": 500,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "1612f4af-d8d1-402e-b69a-ea4cd0ff97a3",
+        "name": "Mercado do Parque 51",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Parque Cedro",
+        "approximateDistanceM": 500,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "f81bb05b-5ffa-47a6-9b48-5b31d453c3af",
+        "name": "Armazém Jardim 55",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Bairro Aurora",
+        "approximateDistanceM": 1000,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "95514341-f6ee-4fd2-a49a-76f05eec0df2",
+        "name": "Mercado Leste 41",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Centro Cívico",
+        "approximateDistanceM": 1000,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "3ceaa6e8-6643-4f1c-825f-73bb4a72f7b2",
+        "name": "MiniMercado Sul 39",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Parque Cedro",
+        "approximateDistanceM": 1000,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "afdadbc7-c6f8-4a3e-8070-95565eb29c9d",
+        "name": "Armazém Norte 35",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Centro Cívico",
+        "approximateDistanceM": 1500,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "ca8dcd36-523f-4f67-865f-3c58092431f1",
+        "name": "Mercado Cedro Central",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Parque Cedro",
+        "approximateDistanceM": 1500,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "125ab8da-4798-4ab4-a87b-7beda3b6263e",
+        "name": "Mercearia Oeste 43",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Bairro Aurora",
+        "approximateDistanceM": 1500,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "5bd22bce-6765-48ff-85e0-c61c29c377bf",
+        "name": "MiniMercado Avenida 59",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Centro Cívico",
+        "approximateDistanceM": 1500,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "1d6a6baf-5026-4945-85a0-3369de6d3c72",
+        "name": "MiniMercado do Parque 49",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Bairro Aurora",
+        "approximateDistanceM": 1500,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "32f54d19-d73a-4f8b-a003-9aaa75c156fa",
+        "name": "SuperSintético do Parque 50",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Vila Horizonte",
+        "approximateDistanceM": 1500,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "0b5d1d07-f80c-4365-b525-7e13090685da",
+        "name": "Despensa Jardim 57",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Parque Cedro",
+        "approximateDistanceM": 2000,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "0ad16549-d6aa-45e6-a7dd-81bea2b66d82",
+        "name": "Feira Sul 38",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Vila Horizonte",
+        "approximateDistanceM": 2000,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "3cc80668-53f8-431a-b306-be1891df5130",
+        "name": "Mercearia Central 33",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Parque Cedro",
+        "approximateDistanceM": 2000,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "489e41aa-d33c-42f0-b2a4-813146d6ddb9",
+        "name": "Mercearia Estação 53",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Centro Cívico",
+        "approximateDistanceM": 2000,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "0e41e7cf-f2cd-464e-9115-4fc40550f892",
+        "name": "Quitanda Jardim 56",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Vila Horizonte",
+        "approximateDistanceM": 2000,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      },
+      {
+        "merchantId": "f05f0b01-d6a1-48db-b772-fcf8d82354bb",
+        "name": "Quitanda da Praça 46",
+        "category": "ALIMENTACAO",
+        "neighborhood": "Jardim Brisa",
+        "approximateDistanceM": 2000,
+        "status": "INSUFFICIENT_DATA",
+        "statusLabel": "dados insuficientes",
+        "dataAsOf": null
+      }
+    ],
+    "notice": "Não há informação de preço nem de horário confirmado. A lista não garante aceitação futura. Distâncias são aproximadas."
+  }
+}

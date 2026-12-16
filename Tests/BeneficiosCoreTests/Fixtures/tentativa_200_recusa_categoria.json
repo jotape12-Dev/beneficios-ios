@@ -1,0 +1,39 @@
+{
+  "_meta": {
+    "endpoint": "GET /carteiras/me/tentativas/{id}",
+    "status": 200,
+    "contentType": "application/json",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "Recusa de categoria."
+  },
+  "body": {
+    "attemptId": "ab1b58ca-d9aa-4504-a2b8-6168d7b651f4",
+    "status": "DECLINED",
+    "reasonCode": "CATEGORY_MISMATCH",
+    "occurredAt": "2026-12-15T21:39:58.761787Z",
+    "amountCents": 100,
+    "currency": "BRL",
+    "walletCategory": "REFEICAO",
+    "acceptedCategory": "ALIMENTACAO",
+    "merchantId": "00000000-0000-0000-0000-000000000005",
+    "version": 1,
+    "asOf": "2026-12-15T21:40:21.758611Z",
+    "statusSource": "RECORDED",
+    "ruleVersion": "purchase-rules/1",
+    "availableCentsAtDecision": null,
+    "ledgerEntryId": null,
+    "reversalLedgerEntryId": null,
+    "pendingExpiresAt": null,
+    "events": [
+      {
+        "eventId": "a2cbbbdd-c348-4485-a3c8-221b30624562",
+        "sequence": 1,
+        "type": "DECIDED",
+        "status": "DECLINED",
+        "reasonCode": "CATEGORY_MISMATCH",
+        "occurredAt": "2026-12-15T21:39:58.761787Z",
+        "recordedAt": "2026-12-15T21:39:58.772376Z"
+      }
+    ]
+  }
+}

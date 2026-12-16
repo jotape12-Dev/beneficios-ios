@@ -1,0 +1,21 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses/stream",
+    "status": 404,
+    "contentType": "application/json",
+    "stackSha": "6eb3d81",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "Tentativa de outro titular: 404 JSON antes do stream.",
+    "streaming": true,
+    "request": {
+      "attemptId": "ba68b9ec-1d0f-4a61-971e-cee62b287bae",
+      "question": "O que aconteceu com a compra?"
+    }
+  },
+  "body": {
+    "requestId": "1942d53b-b258-4596-80b1-cc1f68248022",
+    "code": 404,
+    "message": "Tentativa indisponível."
+  }
+}

@@ -4,6 +4,10 @@
 <dict>
 	<key>API_BASE_URL</key>
 	<string>$(API_BASE_URL)</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Usamos sua localização aproximada (cerca de 1 km), só enquanto o app está aberto, para listar estabelecimentos próximos que aceitam a sua carteira. Você pode buscar por bairro em vez disso.</string>
+	<key>DIAGNOSIS_BASE_URL</key>
+	<string>$(DIAGNOSIS_BASE_URL)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

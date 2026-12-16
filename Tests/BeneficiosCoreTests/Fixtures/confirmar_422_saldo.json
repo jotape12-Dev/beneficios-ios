@@ -1,0 +1,15 @@
+{
+  "_meta": {
+    "endpoint": "POST /compras/{id}/confirmar",
+    "status": 422,
+    "contentType": "application/problem+json;charset=UTF-8",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "Saldo insuficiente na confirmação: não consome tentativa; pendência segue PENDENTE."
+  },
+  "body": {
+    "detail": "Saldo insuficiente para confirmar a compra",
+    "instance": "/compras/ff09fa32-760b-492e-aa5c-3e1b310cf7cb/confirmar",
+    "status": 422,
+    "title": "Unprocessable Entity"
+  }
+}

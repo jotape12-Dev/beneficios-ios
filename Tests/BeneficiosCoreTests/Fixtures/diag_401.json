@@ -1,0 +1,16 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses",
+    "status": 401,
+    "contentType": "application/json",
+    "stackSha": "a6b830e",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "Bearer inválido."
+  },
+  "body": {
+    "requestId": "25f9d9d7-57ed-43e4-84eb-daa41c186871",
+    "code": 401,
+    "message": "Sessão inválida."
+  }
+}

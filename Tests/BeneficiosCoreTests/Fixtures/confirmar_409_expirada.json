@@ -1,0 +1,15 @@
+{
+  "_meta": {
+    "endpoint": "POST /compras/{id}/confirmar",
+    "status": 409,
+    "contentType": "application/problem+json;charset=UTF-8",
+    "backendSha": "f73fd24d3d54d182a683f32be1c18cbb337daa2a",
+    "notes": "Pendência expirada (TTL curto do ambiente de captura)."
+  },
+  "body": {
+    "detail": "Confirmação expirada ou já utilizada",
+    "instance": "/compras/04718195-b0ff-474d-add3-75af8d9d4f6b/confirmar",
+    "status": 409,
+    "title": "Conflict"
+  }
+}

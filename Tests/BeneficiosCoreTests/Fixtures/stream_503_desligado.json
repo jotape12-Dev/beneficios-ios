@@ -1,0 +1,21 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses/stream",
+    "status": 503,
+    "contentType": "application/json",
+    "stackSha": "6eb3d81",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "ENABLE_STREAMING=false: 503 JSON antes do stream.",
+    "streaming": false,
+    "request": {
+      "attemptId": "ba68b9ec-1d0f-4a61-971e-cee62b287bae",
+      "question": "O que aconteceu com a compra?"
+    }
+  },
+  "body": {
+    "requestId": "346375e0-60ef-4660-b5e8-b0cc4fc6d03d",
+    "code": 503,
+    "message": "Serviço temporariamente indisponível."
+  }
+}

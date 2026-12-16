@@ -53,6 +53,18 @@ targets:
     dependencies:
       - target: BeneficiosApp
       - package: BeneficiosCore
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.beneficios.study.uitests
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_TARGET_NAME: BeneficiosApp
+    dependencies:
+      - target: BeneficiosApp
 schemes:
   BeneficiosApp:
     build:
@@ -64,3 +76,11 @@ schemes:
       targets:
         - AppTests
         - BeneficiosCoreTests
+  BeneficiosUITests:
+    build:
+      targets:
+        BeneficiosApp: all
+        UITests: [test]
+    test:
+      targets:
+        - UITests

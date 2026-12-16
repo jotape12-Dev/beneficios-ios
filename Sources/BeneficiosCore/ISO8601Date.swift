@@ -57,3 +57,13 @@ extension JSONDecoder {
         return decoder
     }
 }
+
+extension ISO8601Date {
+    /// Formata em UTC com milissegundos (aceito pelo `OffsetDateTime.parse` do backend).
+    public static func format(_ date: Date) -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        return formatter.string(from: date)
+    }
+}

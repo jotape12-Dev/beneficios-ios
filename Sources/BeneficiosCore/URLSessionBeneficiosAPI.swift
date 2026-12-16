@@ -5,8 +5,21 @@ import Foundation
 /// - Sessão `ephemeral` (sem URLCache em disco, sem cookies), timeout de 30 s
 ///   (o lock_timeout do backend é 5 s: o app precisa receber o 503 limpo).
 /// - Nunca registra token, Authorization ou senha.
-/// - Mapeamento de erros: ver `map(status:data:isLogin:)`.
-public final class URLSessionBeneficiosAPI: BeneficiosAPI {
+/// - Mapeamento de erros: ver `map(status:data:route:)` — depende da ROTA (401 da confirmação de OTP ≠ sessão).
+public final class URLSessionBeneficiosAPI: BeneficiosAPI, SessionAPI, PurchaseConfirmationAPI, AttemptsAPI {
+    /// Contexto de mapeamento de erro por rota.
+    enum ErrorRoute: Equatable {
+        case general
+        case login
+        case refresh
+        case confirmation
+    }
+
+    /// `detail` emitido pelo `ApiExceptionHandler` do Java para OTP incorreto. Única forma de separar esse 401
+    /// do 401 do filtro de segurança (token ausente/expirado) na MESMA rota. Se o texto mudar no servidor,
+    /// o 401 cai no lado seguro (`sessionExpired`), nunca no contrário.
+    static let confirmationCodeInvalidDetail = "Código de confirmação inválido"
+
     public let baseURL: URL
     /// Interno (visível a `@testable`): permite testar a configuração da sessão padrão sem reflexão.
     let session: URLSession
@@ -38,16 +51,43 @@ public final class URLSessionBeneficiosAPI: BeneficiosAPI {
 
     // MARK: BeneficiosAPI
 
+    private struct TokenResponse: Decodable {
+        let accessToken: String
+        let expiresAt: Date
+        let refreshToken: String?
+        let refreshExpiresAt: Date?
+    }
+
     public func login(username: String, password: String) async throws -> Session {
         struct Body: Encodable { let username: String; let password: String }
-        struct Response: Decodable { let accessToken: String; let expiresAt: Date }
-        let response: Response = try await send(
+        let response: TokenResponse = try await send(
             "POST", "auth/login", body: Body(username: username, password: password),
-            authenticated: false, isLogin: true
+            authenticated: false, route: .login
         )
+        return try Self.session(from: response)
+    }
+
+    // MARK: SessionAPI
+
+    public func refresh(refreshToken: String) async throws -> Session {
+        struct Body: Encodable { let refreshToken: String }
+        let response: TokenResponse = try await send(
+            "POST", "auth/refresh", body: Body(refreshToken: refreshToken), authenticated: false, route: .refresh
+        )
+        return try Self.session(from: response)
+    }
+
+    public func logout(refreshToken: String) async throws {
+        struct Body: Encodable { let refreshToken: String }
+        _ = try await sendRaw("POST", "auth/logout", body: Body(refreshToken: refreshToken),
+                              authenticated: false, route: .refresh)
+    }
+
+    private static func session(from response: TokenResponse) throws -> Session {
         let claims = try JWTDecoder.decodeClaims(from: response.accessToken)
         return Session(accessToken: response.accessToken, expiresAt: response.expiresAt,
-                       perfil: claims.perfil, userId: claims.userId)
+                       perfil: claims.perfil, userId: claims.userId,
+                       refreshToken: response.refreshToken, refreshExpiresAt: response.refreshExpiresAt)
     }
 
     public func balances() async throws -> [WalletBalance] {
@@ -67,11 +107,37 @@ public final class URLSessionBeneficiosAPI: BeneficiosAPI {
                               body: Body(valorCentavos: valorCentavos))
     }
 
-    public func purchase(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> PurchaseReceipt {
+    public func purchase(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> PurchaseResult {
         struct Body: Encodable { let carteiraId: String; let valorCentavos: Int64 }
-        return try await send("POST", "compras",
-                              body: Body(carteiraId: carteiraId.uuidString.lowercased(), valorCentavos: valorCentavos),
-                              headers: ["Idempotency-Key": idempotencyKey])
+        let (status, data) = try await sendRaw(
+            "POST", "compras",
+            body: Body(carteiraId: carteiraId.uuidString.lowercased(), valorCentavos: valorCentavos),
+            headers: ["Idempotency-Key": idempotencyKey])
+        // 202 = pendência (sem débito); qualquer outro 2xx precisa ser um recibo de débito.
+        if status == 202 { return .pending(try Self.decode(PendingPurchase.self, from: data)) }
+        return .approved(try Self.decode(PurchaseReceipt.self, from: data))
+    }
+
+    // MARK: PurchaseConfirmationAPI
+
+    public func confirmations() async throws -> [PendingConfirmation] {
+        try await send("GET", "carteiras/me/confirmacoes")
+    }
+
+    public func confirmPurchase(pendingId: UUID, code: String) async throws -> PurchaseReceipt {
+        struct Body: Encodable { let codigo: String }
+        return try await send("POST", "compras/\(pendingId.uuidString.lowercased())/confirmar",
+                              body: Body(codigo: code), route: .confirmation)
+    }
+
+    // MARK: AttemptsAPI
+
+    public func attempts(_ query: AttemptQuery) async throws -> AttemptPage {
+        try await send("GET", "carteiras/me/tentativas", query: query.queryItems)
+    }
+
+    public func attempt(id: UUID) async throws -> AttemptDetail {
+        try await send("GET", "carteiras/me/tentativas/\(id.uuidString.lowercased())")
     }
 
     public func reverse(compraId: Int64) async throws -> ReversalReceipt {
@@ -87,8 +153,31 @@ public final class URLSessionBeneficiosAPI: BeneficiosAPI {
         body: (any Encodable)? = nil,
         headers: [String: String] = [:],
         authenticated: Bool = true,
-        isLogin: Bool = false
+        route: ErrorRoute = .general
     ) async throws -> Response {
+        let (_, data) = try await sendRaw(method, path, query: query, body: body, headers: headers,
+                                          authenticated: authenticated, route: route)
+        return try Self.decode(Response.self, from: data)
+    }
+
+    private static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        do {
+            return try JSONDecoder.beneficios().decode(T.self, from: data)
+        } catch {
+            throw APIError.decoding
+        }
+    }
+
+    /// Envia e devolve (status 2xx, corpo). Erros HTTP já mapeados para `APIError`.
+    private func sendRaw(
+        _ method: String,
+        _ path: String,
+        query: [URLQueryItem] = [],
+        body: (any Encodable)? = nil,
+        headers: [String: String] = [:],
+        authenticated: Bool = true,
+        route: ErrorRoute = .general
+    ) async throws -> (Int, Data) {
         var components = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)
         if !query.isEmpty { components?.queryItems = query }
         guard let url = components?.url else { throw APIError.network }
@@ -119,28 +208,37 @@ public final class URLSessionBeneficiosAPI: BeneficiosAPI {
         guard let http = response as? HTTPURLResponse else { throw APIError.server(0) }
 
         guard (200..<300).contains(http.statusCode) else {
-            throw Self.map(status: http.statusCode, data: data, isLogin: isLogin)
+            throw Self.map(status: http.statusCode, data: data, route: route)
         }
-        do {
-            return try JSONDecoder.beneficios().decode(Response.self, from: data)
-        } catch {
-            throw APIError.decoding
-        }
+        return (http.statusCode, data)
     }
 
-    /// Mapeia status HTTP + corpo ProblemDetail (todos os campos opcionais) em `APIError`.
-    /// 401: login => `invalidCredentials`; demais rotas => `sessionExpired`. 403 => `forbidden`.
-    /// 503 => `lockTimeout`. Corpo não-JSON em outros status (ex.: 502 de proxy) => `server(code)`.
+    /// Compatibilidade com testes/chamadas anteriores.
     static func map(status: Int, data: Data, isLogin: Bool) -> APIError {
+        map(status: status, data: data, route: isLogin ? .login : .general)
+    }
+
+    /// Mapeia status HTTP + corpo ProblemDetail (todos os campos opcionais) em `APIError`, por rota.
+    /// - 401: login => `invalidCredentials`; confirmação com detail de OTP incorreto => `confirmationCodeInvalid`;
+    ///   demais (inclusive refresh rejeitado) => `sessionExpired`.
+    /// - Confirmação: 409 => `confirmationExpired`; 423 => `confirmationExhausted`.
+    /// - 403 => `forbidden`; 503 => `lockTimeout`. Corpo não-JSON em outros status (ex.: 502) => `server(code)`.
+    static func map(status: Int, data: Data, route: ErrorRoute) -> APIError {
+        let problem = try? JSONDecoder().decode(ProblemDetail.self, from: data)
         switch status {
-        case 401: return isLogin ? .invalidCredentials : .sessionExpired
+        case 401:
+            if route == .login { return .invalidCredentials }
+            if route == .confirmation, sanitize(problem?.detail) == confirmationCodeInvalidDetail {
+                return .confirmationCodeInvalid
+            }
+            return .sessionExpired
         case 403: return .forbidden
         case 503: return .lockTimeout
+        case 409 where route == .confirmation: return .confirmationExpired
+        case 423 where route == .confirmation: return .confirmationExhausted
         default: break
         }
-        guard let problem = try? JSONDecoder().decode(ProblemDetail.self, from: data) else {
-            return .server(status)
-        }
+        guard let problem else { return .server(status) }
         let detail = sanitize(problem.detail)
         switch status {
         case 400: return .validation(detail)

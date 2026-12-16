@@ -49,6 +49,12 @@ enum ErrorMessageMapper {
             case .purchase: return "Conflito na requisição: esta tentativa já foi usada com outros dados. Inicie uma nova compra."
             default: return "Operação não concluída por conflito de estado."
             }
+        case .confirmationCodeInvalid:
+            return "Código de confirmação incorreto. Confira com o colaborador e tente novamente."
+        case .confirmationExpired:
+            return "A confirmação expirou ou já foi usada. Inicie uma nova compra."
+        case .confirmationExhausted:
+            return "Tentativas de confirmação esgotadas para esta compra. Inicie uma nova compra."
         case .lockTimeout:
             return "O sistema está ocupado no momento. Tente novamente."
         case .network:

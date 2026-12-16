@@ -1,0 +1,16 @@
+{
+  "_meta": {
+    "endpoint": "GET /v1/attempts",
+    "status": 429,
+    "contentType": "application/json",
+    "stackSha": "a6b830e",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "Limite por identidade (10/min)."
+  },
+  "body": {
+    "requestId": "d539de40-d6e7-4e34-89a4-44919d7ff0d7",
+    "code": 429,
+    "message": "Limite de solicitações atingido."
+  }
+}

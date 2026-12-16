@@ -1,0 +1,41 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses",
+    "status": 200,
+    "contentType": "application/json",
+    "stackSha": "a6b830e",
+    "javaSha": "f73fd24",
+    "aiMode": "rules",
+    "notes": "E: estornada.",
+    "request": {
+      "attemptId": "9db4d631-e63b-4fb4-baf2-98a765c5b5ea",
+      "question": "O que aconteceu com a compra?"
+    }
+  },
+  "body": {
+    "requestId": "1a72c735-7fcb-4207-b388-a4d3b0ee26b6",
+    "outcome": "STATUS_ONLY",
+    "attemptId": "9db4d631-e63b-4fb4-baf2-98a765c5b5ea",
+    "status": "REVERSED",
+    "reasonCode": null,
+    "asOf": "2026-12-15T21:52:03.848049Z",
+    "message": "Há um estorno vinculado à compra de R$ 50,00.",
+    "nextAction": "VIEW_RECEIPT",
+    "evidence": [
+      {
+        "id": "defe13ef-a3d2-47fb-83f9-db924724becc",
+        "type": "DECISION",
+        "fields": [
+          "status",
+          "amountCents"
+        ]
+      }
+    ],
+    "mode": "RULES",
+    "realModelStages": [],
+    "candidates": [],
+    "candidatesHasMore": false,
+    "candidatesNextCursor": null,
+    "supportDraft": null
+  }
+}

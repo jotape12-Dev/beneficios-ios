@@ -9,6 +9,8 @@ final class AppViewModel {
     private let nowProvider: () -> Date
     private let expirationMarginSeconds: TimeInterval
     private let defaults: UserDefaults
+    /// Fonte de verdade do token em runtime (refresh rotativo). nil = comportamento sem refresh (testes legados).
+    private let sessionManager: SessionManager?
     static let purgePendingKey = "session.purgePending"
 
     private(set) var session: Session?
@@ -20,9 +22,11 @@ final class AppViewModel {
         sessionStore: any SessionStore,
         nowProvider: @escaping () -> Date = Date.init,
         expirationMarginSeconds: TimeInterval = 30,
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        sessionManager: SessionManager? = nil
     ) {
         self.defaults = defaults
+        self.sessionManager = sessionManager
         self.sessionStore = sessionStore
         self.nowProvider = nowProvider
         self.expirationMarginSeconds = expirationMarginSeconds
@@ -33,6 +37,12 @@ final class AppViewModel {
     var purgePending: Bool { defaults.bool(forKey: Self.purgePendingKey) }
 
     func restoreSession() {
+        restoreFromStore()
+        // O manager carregou o store antes desta decisão: alinha a memória dele com o resultado.
+        if let session { sessionManager?.adopt(session) } else { sessionManager?.discard() }
+    }
+
+    private func restoreFromStore() {
         if purgePending {
             if sessionStore.clear() {
                 defaults.removeObject(forKey: Self.purgePendingKey)
@@ -50,7 +60,7 @@ final class AppViewModel {
             return
         }
 
-        if isExpired(stored) {
+        if isDead(stored) {
             let cleared = clearStore()
             session = nil
             sessionNotice = cleared ? Self.expiredNotice : Self.clearFailedNotice
@@ -65,6 +75,7 @@ final class AppViewModel {
         defaults.removeObject(forKey: Self.purgePendingKey)
         self.session = session
         self.sessionNotice = nil
+        sessionManager?.adopt(session)
     }
 
     /// U2: ignora o 401 de uma requisição iniciada por OUTRA sessão (logout+login rápido).
@@ -75,6 +86,7 @@ final class AppViewModel {
     }
 
     func handleSessionExpired() {
+        sessionManager?.discard()
         let cleared = clearStore()
         session = nil
         sessionNotice = cleared ? Self.expiredNotice : Self.clearFailedNotice
@@ -82,6 +94,7 @@ final class AppViewModel {
     }
 
     func logout() {
+        sessionManager?.discard()
         let cleared = clearStore()
         session = nil
         sessionNotice = cleared ? nil : Self.clearFailedNotice
@@ -89,8 +102,16 @@ final class AppViewModel {
     }
 
     func validateActiveSession() -> Bool {
-        guard let current = session else { return false }
-        if isExpired(current) {
+        guard let shown = session else { return false }
+        // Com refresh, o token vigente está no manager; se ele encerrou a sessão (refresh rejeitado), volta ao login.
+        let current: Session
+        if let sessionManager {
+            guard let managed = sessionManager.currentSession else { handleSessionExpired(); return false }
+            current = managed
+        } else {
+            current = shown
+        }
+        if isDead(current) {
             handleSessionExpired()
             return false
         }
@@ -108,7 +129,11 @@ final class AppViewModel {
         return false
     }
 
-    private func isExpired(_ session: Session) -> Bool {
-        session.isExpired(at: nowProvider(), margin: expirationMarginSeconds)
+    /// Morta = access token expirado e, quando há refresh em runtime, sem refresh utilizável.
+    private func isDead(_ session: Session) -> Bool {
+        let now = nowProvider()
+        guard session.isExpired(at: now, margin: expirationMarginSeconds) else { return false }
+        guard sessionManager != nil else { return true }
+        return !session.canRefresh(at: now, margin: expirationMarginSeconds)
     }
 }
