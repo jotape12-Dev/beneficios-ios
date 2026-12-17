@@ -1,8 +1,18 @@
 # Beneficios iOS
 
-App iOS de **estudo** (SwiftUI, iOS 17+) que consome a API de benefícios corporativos (`beneficios-api`). Três perfis, uma tela cada: **Colaborador** (saldo, carteiraId copiável, extrato paginado), **Estabelecimento** (compra com idempotência e estorno) e **RH** (crédito em carteira). Sem dependências de terceiros.
+App iOS de **estudo** (SwiftUI, iOS 17+) que consome a API de benefícios corporativos (`beneficios-api`). Três perfis: **Colaborador** (saldo, carteiraId copiável, extrato paginado, tentativas de compra e diagnóstico de recusas), **Estabelecimento** (compra com idempotência e estorno) e **RH** (crédito em carteira). Sem dependências de terceiros.
 
 > Dados fictícios. **Não é produção.** Nenhum segredo, e-mail pessoal ou empresa real no repositório.
+
+## Entender uma compra recusada
+
+Uma compra recusada não aparece no extrato. O colaborador vê as tentativas, abre uma delas e toca em **Entender esta compra** para receber o motivo registrado e o saldo no momento da decisão. Também pode perguntar sobre uma compra com suas palavras e procurar estabelecimentos próximos que aceitam a categoria, por bairro ou localização aproximada.
+
+| Motivo de uma recusa | Alternativas próximas |
+|---|---|
+| <img src="docs/evidence/m7/recusa-claro-padrao.png" alt="Tentativa recusada por saldo insuficiente, com a explicação do diagnóstico" width="300"> | <img src="docs/evidence/m7/alternativas-claro-padrao.png" alt="Lista de estabelecimentos fictícios que aceitam a categoria no bairro" width="300"> |
+
+Capturas do simulador com dados fictícios. O diagnóstico depende da [API com evidência de tentativas](https://github.com/jotape12-Dev/beneficios-api) e do serviço [Benefits Intelligence](https://github.com/jotape12-Dev/benefits-intelligence), que roda localmente (`DIAGNOSIS_BASE_URL` em `Config/Debug.xcconfig`, padrão `http://localhost:18000`). A instância pública de demonstração da API não inclui essas novidades. As limitações e os resultados medidos estão no README do Benefits Intelligence.
 
 ## O que é / o que não é
 
@@ -30,7 +40,7 @@ project.yml               XcodeGen (o .xcodeproj não é versionado)
 Decisões relevantes:
 - **Dinheiro** é `Int64` em centavos; sem `Double`/`Float`. `Money.format` é manual (sem `Locale`, espaço comum em vez de NBSP; a UI não deve comparar com `NumberFormatter`).
 - **`Money.parse` (regra fechada)**: vírgula é o separador decimal; ponto só como milhar (grupos de exatamente 3 dígitos, primeiro grupo de 1–3 dígitos sem zero à esquerda: `1.234,56`); ponto decimal só com 1–2 dígitos e sem vírgula (`10.50`); ponto + exatamente 3 dígitos sem vírgula (`1.000`, `0.001`) é **ambíguo e rejeitado**; zero à esquerda, > 2 casas, valor ≤ 0, vazio e overflow retornam `nil`.
-- **Sessão**: token e expiração no Keychain (`WhenUnlockedThisDeviceOnly`). O perfil vem do claim `perfil` do JWT decodificado **sem validar assinatura**: serve só para rotear a tela; a autorização é do backend. Sem refresh.
+- **Sessão**: token e expiração no Keychain (`WhenUnlockedThisDeviceOnly`). O perfil vem do claim `perfil` do JWT decodificado **sem validar assinatura**: serve só para rotear a tela; a autorização é do backend. O `SessionManager` renova a sessão com o refresh token rotativo, uma renovação por vez.
 - **Rede**: `URLSessionConfiguration.ephemeral` (sem cache em disco nem cookies), timeout 30 s por requisição e 60 s por recurso (o lock timeout do backend é 5 s e o 503 precisa chegar limpo). Nada de token/senha em log; `Session` redige o token ao imprimir.
 - **Datas**: o backend emite 0 a 9 dígitos de fração; decoder próprio.
 - **Erros**: `ProblemDetail` com todos os campos opcionais (o backend não envia `type`). 401 no login = credenciais inválidas; 401 nas demais rotas = sessão expirada; 503 = tente novamente com a **mesma** chave; 422 de compra tem mensagem única (o backend usa o mesmo `detail` para saldo e categoria).
@@ -79,7 +89,7 @@ GitHub Actions, runner `macos-26`, Xcode 26.6, XcodeGen 2.49.1 (zip verificado p
 
 ## Limites honestos
 
-- Sem refresh nem revogação de JWT; sessão expira e volta ao login.
+- O access token em uso não é revogado antes de expirar. Se o servidor rejeitar a renovação, a sessão termina e o app volta ao login.
 - Histórico de compras do estabelecimento existe só na sessão (a API não lista compras); é perdido ao sair/reabrir.
 - Se o resultado de uma compra for incerto (ex.: 503) e o usuário **mudar o valor e depois voltar ao original**, a chave é nova e pode haver compra duplicada real.
 - Se `reset()` (logout/401) ocorrer com uma compra em voo, o resultado desse envio é descartado (`superseded`): **a compra pode ter sido efetivada no servidor** sem aparecer no histórico da sessão.
