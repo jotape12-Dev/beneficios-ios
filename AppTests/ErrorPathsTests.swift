@@ -39,6 +39,20 @@ final class ErrorPathsTests: XCTestCase {
         XCTAssertNil(vm.loadMoreError)
     }
 
+    /// Limite exato: 500 caracteres é aceito e enviado; 501 é recusado.
+    func testQuestionWithExactly500CharactersIsSent() async {
+        let api = FakeDiagnosisAPI()
+        api.enqueue(.success(AFx.answer()))
+        let vm = DiagnosisViewModel(attemptId: UUID(), runner: DiagnosisRunner(api: api, streaming: false), onSessionExpired: {})
+        let question = String(repeating: "a", count: 500)
+        vm.question = question
+        vm.ask()
+        await vm.waitForCompletion()
+        XCTAssertNil(vm.questionError)
+        XCTAssertEqual(api.requests.count, 1)
+        XCTAssertEqual(api.requests.first?.question, question)
+    }
+
     /// Pergunta acima de 500 caracteres é recusada no aparelho, com mensagem própria e sem rede.
     func testQuestionOver500CharactersIsRejectedLocally() async {
         let api = FakeDiagnosisAPI()

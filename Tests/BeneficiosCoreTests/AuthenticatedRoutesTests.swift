@@ -27,46 +27,77 @@ final class AuthenticatedRoutesTests: XCTestCase {
         return (api, store)
     }
 
-    typealias Route = (name: String, success: String, call: (AuthenticatedBeneficiosAPI) async throws -> Void)
+    /// `idempotencyKey`: o valor que a rota DEVE enviar no cabeçalho `Idempotency-Key` (nil = rota sem chave).
+    typealias Route = (name: String, success: String, idempotencyKey: String?,
+                       call: (AuthenticatedBeneficiosAPI) async throws -> Void)
 
     var routes: [Route] {
         let pending = UUID(uuidString: "bbbbbbbb-0000-0000-0000-000000000002")!
         let attempt = UUID(uuidString: "cccccccc-0000-0000-0000-000000000003")!
         return [
-            ("balances", "saldo_200", { _ = try await $0.balances() }),
-            ("statement", "extrato_200", { _ = try await $0.statement(page: 0, size: 20) }),
-            ("credit", "credito_201", { _ = try await $0.credit(carteiraId: self.cart, valorCentavos: 1000) }),
-            ("purchase", "compra_201", { _ = try await $0.purchase(carteiraId: self.cart, valorCentavos: 1000, idempotencyKey: "chave-fixa-1") }),
-            ("reverse", "estorno_201", { _ = try await $0.reverse(compraId: 7) }),
-            ("confirmations", "confirmacoes_200", { _ = try await $0.confirmations() }),
-            ("confirmPurchase", "confirmar_201", { _ = try await $0.confirmPurchase(pendingId: pending, code: "000000") }),
-            ("attempts", "tentativas_200", { _ = try await $0.attempts(try AttemptQuery()) }),
-            ("attempt", "tentativa_200_recusa_saldo", { _ = try await $0.attempt(id: attempt) })
+            ("balances", "saldo_200", nil, { _ = try await $0.balances() }),
+            ("statement", "extrato_200", nil, { _ = try await $0.statement(page: 0, size: 20) }),
+            ("credit", "credito_201", nil, { _ = try await $0.credit(carteiraId: self.cart, valorCentavos: 1000) }),
+            ("purchase", "compra_201", "chave-fixa-1",
+             { _ = try await $0.purchase(carteiraId: self.cart, valorCentavos: 1000, idempotencyKey: "chave-fixa-1") }),
+            ("reverse", "estorno_201", nil, { _ = try await $0.reverse(compraId: 7) }),
+            ("confirmations", "confirmacoes_200", nil, { _ = try await $0.confirmations() }),
+            ("confirmPurchase", "confirmar_201", nil, { _ = try await $0.confirmPurchase(pendingId: pending, code: "000000") }),
+            ("attempts", "tentativas_200", nil, { _ = try await $0.attempts(try AttemptQuery()) }),
+            ("attempt", "tentativa_200_recusa_saldo", nil, { _ = try await $0.attempt(id: attempt) })
         ]
     }
 
-    /// 401 de sessão => uma renovação => a MESMA requisição (método, rota, corpo, cabeçalhos) com o token novo.
-    func testEveryAuthenticatedRouteRefreshesOnceAndReplaysSameRequest() async throws {
-        for route in routes {
-            let newJWT = TestSupport.validJWT()
+    /// Falhas de UMA rota (vazio = a rota se comporta como esperado). Nunca lança: o laço sempre chega ao fim.
+    func check(_ route: Route) async -> [String] {
+        var problems: [String] = []
+        func expect(_ ok: Bool, _ what: String) { if !ok { problems.append(what) } }
+        let newJWT = TestSupport.validJWT()
+        do {
             FakeURLProtocol.reset([try fx("auth_401_token_expirado"), try refreshReply(access: newJWT), try fx(route.success)])
-            let (api, store) = makeAPI()
-            try await route.call(api)
-            let reqs = FakeURLProtocol.requests
-            XCTAssertEqual(reqs.count, 3, route.name)
-            guard reqs.count == 3 else { continue }
-            let (first, refresh, retry) = (reqs[0], reqs[1], reqs[2])
-            XCTAssertEqual(refresh.url?.path, "/auth/refresh", route.name)
-            XCTAssertNil(refresh.value(forHTTPHeaderField: "Authorization"), "refresh é rota pública: \(route.name)")
-            XCTAssertEqual(first.value(forHTTPHeaderField: "Authorization"), "Bearer old", route.name)
-            XCTAssertEqual(retry.value(forHTTPHeaderField: "Authorization"), "Bearer \(newJWT)", route.name)
-            XCTAssertEqual(retry.httpMethod, first.httpMethod, route.name)
-            XCTAssertEqual(retry.url, first.url, route.name)
-            XCTAssertEqual(retry.httpBody, first.httpBody, route.name)
-            XCTAssertEqual(retry.value(forHTTPHeaderField: "Idempotency-Key"), first.value(forHTTPHeaderField: "Idempotency-Key"),
-                           route.name)
-            XCTAssertEqual(store.load()?.refreshToken, "rt-2", "refresh rotativo persistido: \(route.name)")
+        } catch {
+            return ["fixture: \(error)"]
         }
+        let (api, store) = makeAPI()
+        do { try await route.call(api) } catch { problems.append("chamada lançou \(error)") }
+        let reqs = FakeURLProtocol.requests
+        guard reqs.count == 3 else { return problems + ["esperava 3 requisições, houve \(reqs.count)"] }
+        let (first, refresh, retry) = (reqs[0], reqs[1], reqs[2])
+        expect(refresh.url?.path == "/auth/refresh", "2ª requisição não é o refresh")
+        expect(refresh.value(forHTTPHeaderField: "Authorization") == nil, "refresh com Bearer (é rota pública)")
+        expect(first.value(forHTTPHeaderField: "Authorization") == "Bearer old", "1ª requisição sem o token antigo")
+        expect(retry.value(forHTTPHeaderField: "Authorization") == "Bearer \(newJWT)", "repetição sem o token novo")
+        expect(retry.httpMethod == first.httpMethod, "método mudou na repetição")
+        expect(retry.url == first.url, "URL mudou na repetição")
+        expect(retry.httpBody == first.httpBody, "corpo mudou na repetição")
+        expect(first.value(forHTTPHeaderField: "Idempotency-Key") == route.idempotencyKey,
+               "Idempotency-Key da 1ª requisição: \(first.value(forHTTPHeaderField: "Idempotency-Key") ?? "ausente")")
+        expect(retry.value(forHTTPHeaderField: "Idempotency-Key") == route.idempotencyKey,
+               "Idempotency-Key da repetição: \(retry.value(forHTTPHeaderField: "Idempotency-Key") ?? "ausente")")
+        expect(store.load()?.refreshToken == "rt-2", "refresh rotativo não persistido")
+        return problems
+    }
+
+    /// 401 de sessão => uma renovação => a MESMA requisição (método, rota, corpo, cabeçalhos) com o token novo.
+    /// Só a compra leva Idempotency-Key, com o valor recebido; nas outras 8 o cabeçalho tem de estar ausente.
+    /// Todas as rotas são verificadas; a falha lista cada rota que falhou e por quê.
+    func testEveryAuthenticatedRouteRefreshesOnceAndReplaysSameRequest() async {
+        var failures: [String] = []
+        for route in routes {
+            for problem in await check(route) { failures.append("\(route.name): \(problem)") }
+        }
+        XCTAssertEqual(routes.count, 9)
+        XCTAssertEqual(routes.filter { $0.idempotencyKey != nil }.map(\.name), ["purchase"])
+        XCTAssertTrue(failures.isEmpty, "rotas com falha:\n" + failures.joined(separator: "\n"))
+    }
+
+    /// Controle do próprio teste: o verificador acusa chave esperada que não vai no cabeçalho e não para na 1ª rota.
+    func testRouteCheckReportsEveryFailingRoute() async {
+        let wrong = routes.filter { ["balances", "attempt"].contains($0.name) }
+            .map { r -> Route in (r.name, r.success, "chave-inexistente", r.call) }
+        var failing: [String] = []
+        for route in wrong where !(await check(route)).isEmpty { failing.append(route.name) }
+        XCTAssertEqual(failing, ["balances", "attempt"])
     }
 
     /// A compra repetida após 401 sai com a MESMA Idempotency-Key (o servidor deduplica se já processou).
@@ -151,6 +182,51 @@ final class DiagnosisSessionAndStreamTests: XCTestCase {
         FakeURLProtocol.reset([try fx("diag_401"), try refreshReply(access: newJWT), try fx("diag_attempts_200")])
         _ = try await diag2.candidateAttempts(try AttemptQuery())
         XCTAssertEqual(FakeURLProtocol.requests.map { $0.url?.path }, ["/v1/attempts", "/auth/refresh", "/v1/attempts"])
+    }
+
+    func collect(_ stream: AsyncThrowingStream<DiagnosisStreamEvent, Error>) async -> ([DiagnosisStreamEvent], Error?) {
+        var events: [DiagnosisStreamEvent] = []
+        do { for try await e in stream { events.append(e) }; return (events, nil) }
+        catch { return (events, error) }
+    }
+
+    /// 401 ao abrir o stream (direto no decorador, sem runner): uma renovação e o stream inteiro de novo com o
+    /// token novo; os eventos são só os da 2ª abertura.
+    func testStream401RefreshesAndReopensStreamWithNewToken() async throws {
+        let newJWT = TestSupport.validJWT()
+        let (diag, store) = makeDiagnosis()
+        FakeURLProtocol.reset([try fx("stream_401"), try refreshReply(access: newJWT), try fx("stream_200_explicada")])
+        let (events, error) = await collect(diag.diagnoseStream(try request()))
+        XCTAssertNil(error)
+        XCTAssertEqual(events.count, 2)
+        guard events.count == 2, case .progress = events[0], case .result(let r) = events[1] else { return XCTFail("\(events)") }
+        XCTAssertEqual(r.outcome, .explained)
+        let reqs = FakeURLProtocol.requests
+        XCTAssertEqual(reqs.map { $0.url?.path }, ["/v1/diagnoses/stream", "/auth/refresh", "/v1/diagnoses/stream"])
+        XCTAssertEqual(reqs[0].value(forHTTPHeaderField: "Authorization"), "Bearer old")
+        XCTAssertEqual(reqs[2].value(forHTTPHeaderField: "Authorization"), "Bearer \(newJWT)")
+        XCTAssertEqual(reqs[2].httpBody, reqs[0].httpBody)
+        XCTAssertEqual(store.load()?.refreshToken, "rt-2")
+    }
+
+    /// 401 de novo depois da renovação: sem segunda renovação nem terceira abertura; erro de sessão.
+    func testStream401AfterRefreshDoesNotLoop() async throws {
+        let (diag, _) = makeDiagnosis()
+        FakeURLProtocol.reset([try fx("stream_401"), try refreshReply(access: TestSupport.validJWT()), try fx("stream_401")])
+        let (events, error) = await collect(diag.diagnoseStream(try request()))
+        XCTAssertTrue(events.isEmpty)
+        XCTAssertEqual(error as? APIError, .sessionExpired)
+        XCTAssertEqual(FakeURLProtocol.requests.map { $0.url?.path }, ["/v1/diagnoses/stream", "/auth/refresh", "/v1/diagnoses/stream"])
+    }
+
+    /// Refresh rejeitado no stream: sessão encerrada (Keychain limpo), sem reabrir o stream.
+    func testStream401WithRejectedRefreshEndsSession() async throws {
+        let (diag, store) = makeDiagnosis()
+        FakeURLProtocol.reset([try fx("stream_401"), try fx("refresh_401_reuso")])
+        let (_, error) = await collect(diag.diagnoseStream(try request()))
+        XCTAssertEqual(error as? APIError, .sessionExpired)
+        XCTAssertNil(store.load())
+        XCTAssertEqual(FakeURLProtocol.requests.count, 2)
     }
 
     /// 429 é definitivo: sem renovação de sessão, sem fallback pela rota normal, requestId preservado.
