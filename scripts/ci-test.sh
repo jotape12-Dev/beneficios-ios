@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Resolve dinamicamente um simulador iPhone do runtime iOS mais novo, sobe e roda os testes.
-# Saída: $OUT_DIR/xcodebuild.log e $OUT_DIR/Test.xcresult (OUT_DIR padrão: $RUNNER_TEMP ou /tmp).
+# Saída: $OUT_DIR/xcodebuild.log, $OUT_DIR/Test.xcresult e $OUT_DIR/DerivedData (cobertura; OUT_DIR padrão:
+# $RUNNER_TEMP ou /tmp).
 set -uo pipefail
 OUT_DIR="${OUT_DIR:-${RUNNER_TEMP:-/tmp}}"
-LOG="$OUT_DIR/xcodebuild.log"; RESULT="$OUT_DIR/Test.xcresult"
+LOG="$OUT_DIR/xcodebuild.log"; RESULT="$OUT_DIR/Test.xcresult"; DERIVED="$OUT_DIR/DerivedData"
 : > "$LOG"
 
 echo "== Auditoria do ambiente ==" | tee -a "$LOG"
@@ -38,7 +39,8 @@ xcrun simctl bootstatus "$UDID" -b 2>&1 | tee -a "$LOG"
 run() {
   rm -rf "$RESULT"
   xcodebuild test -project BeneficiosApp.xcodeproj -scheme BeneficiosApp \
-    -destination "id=$UDID" -resultBundlePath "$RESULT" 2>&1 | tee -a "$LOG"
+    -destination "id=$UDID" -enableCodeCoverage YES -derivedDataPath "$DERIVED" \
+    -resultBundlePath "$RESULT" 2>&1 | tee -a "$LOG"
   return "${PIPESTATUS[0]}"
 }
 

@@ -73,6 +73,10 @@ schemes:
         AppTests: [test]
         BeneficiosCoreTests: [test]
     test:
+      gatherCoverageData: true
+      coverageTargets:
+        - BeneficiosApp
+        - package: BeneficiosCore/BeneficiosCore
       targets:
         - AppTests
         - BeneficiosCoreTests
