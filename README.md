@@ -110,3 +110,7 @@ Capturas do simulador contra dados fictícios do seed local.
 | ![Estabelecimento: compra e histórico da sessão](docs/screenshots/estabelecimento.png) | ![RH: crédito em carteira](docs/screenshots/rh.png) |
 
 Fluxo e textos de erro das telas: [docs/UI.md](docs/UI.md).
+
+## Licença
+
+[MIT](LICENSE). Projeto de estudo com dados fictícios, sem garantia.
