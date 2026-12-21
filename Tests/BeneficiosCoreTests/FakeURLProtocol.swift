@@ -5,6 +5,8 @@ final class FakeURLProtocol: URLProtocol, @unchecked Sendable {
     enum Reply {
         case http(status: Int, contentType: String, body: Data)
         case failure(URLError.Code)
+        /// Cabeçalho e parte do corpo entregues, depois a conexão cai (ex.: stream interrompido).
+        case partial(status: Int, contentType: String, body: Data, then: URLError.Code)
     }
 
     private static let lock = NSLock()
@@ -48,6 +50,12 @@ final class FakeURLProtocol: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didReceive: r, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: body)
             client?.urlProtocolDidFinishLoading(self)
+        case .partial(let status, let type, let body, let code)?:
+            let r = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
+                                    headerFields: ["Content-Type": type])!
+            client?.urlProtocol(self, didReceive: r, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: body)
+            client?.urlProtocol(self, didFailWithError: URLError(code))
         }
     }
     override func stopLoading() {}
