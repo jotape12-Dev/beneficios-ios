@@ -12,7 +12,7 @@ Uma compra recusada não aparece no extrato. O colaborador vê as tentativas, ab
 |---|---|
 | <img src="docs/evidence/m7/recusa-claro-padrao.png" alt="Tentativa recusada por saldo insuficiente, com a explicação do diagnóstico" width="300"> | <img src="docs/evidence/m7/alternativas-claro-padrao.png" alt="Lista de estabelecimentos fictícios que aceitam a categoria no bairro" width="300"> |
 
-Capturas do simulador com dados fictícios. O diagnóstico depende da [API com evidência de tentativas](https://github.com/jotape12-Dev/beneficios-api) e do serviço [Benefits Intelligence](https://github.com/jotape12-Dev/benefits-intelligence), que roda localmente (`DIAGNOSIS_BASE_URL` em `Config/Debug.xcconfig`, padrão `http://localhost:18000`). A instância pública de demonstração da API não inclui essas novidades. As limitações e os resultados medidos estão no README do Benefits Intelligence.
+Capturas do simulador com dados fictícios. O diagnóstico depende da [API com evidência de tentativas](https://github.com/jotape12-Dev/beneficios-api) e do serviço [Benefits Intelligence](https://github.com/jotape12-Dev/benefits-intelligence), que roda localmente (`DIAGNOSIS_BASE_URL` em `Config/Debug.xcconfig`, padrão `http://localhost:18000`). A instância pública de demonstração da API foi atualizada em 21/12/2026 e já expõe a evidência de tentativas; o diagnóstico em si continua exigindo o Benefits Intelligence local. As limitações e os resultados medidos estão no README do Benefits Intelligence.
 
 ## O que é / o que não é
 
