@@ -44,16 +44,43 @@ public final class InMemorySessionStore: SessionStore, @unchecked Sendable {
     }
 }
 
+// Interface interna para testar erros do Security sem depender do estado do simulador.
+protocol KeychainClient: Sendable {
+    func read(_ query: CFDictionary) -> (OSStatus, Data?)
+    func update(_ query: CFDictionary, attributes: CFDictionary) -> OSStatus
+    func add(_ query: CFDictionary) -> OSStatus
+    func delete(_ query: CFDictionary) -> OSStatus
+}
+
+private struct SystemKeychainClient: KeychainClient {
+    func read(_ query: CFDictionary) -> (OSStatus, Data?) {
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query, &item)
+        return (status, item as? Data)
+    }
+    func update(_ query: CFDictionary, attributes: CFDictionary) -> OSStatus {
+        SecItemUpdate(query, attributes)
+    }
+    func add(_ query: CFDictionary) -> OSStatus { SecItemAdd(query, nil) }
+    func delete(_ query: CFDictionary) -> OSStatus { SecItemDelete(query) }
+}
+
 /// Guarda o JSON da `Session` inteira no Keychain.
 /// `load()` pode devolver uma sessão já expirada: o chamador deve checar `isExpired`.
 /// Payload corrompido, perfil inválido ou userId inválido => o item é APAGADO e `nil` é devolvido.
 public final class KeychainSessionStore: SessionStore {
     private let service: String
     private let account: String
+    private let keychain: any KeychainClient
 
-    public init(service: String = "dev.beneficios.study.session", account: String = "current") {
+    public convenience init(service: String = "dev.beneficios.study.session", account: String = "current") {
+        self.init(service: service, account: account, keychain: SystemKeychainClient())
+    }
+
+    init(service: String, account: String, keychain: any KeychainClient) {
         self.service = service
         self.account = account
+        self.keychain = keychain
     }
 
     private var baseQuery: [String: Any] {
@@ -69,10 +96,9 @@ public final class KeychainSessionStore: SessionStore {
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
 
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        let (status, data) = keychain.read(query as CFDictionary)
         if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = item as? Data else {
+        guard status == errSecSuccess, let data else {
             return nil
         }
         guard let session = try? JSONDecoder().decode(Session.self, from: data),
@@ -88,9 +114,9 @@ public final class KeychainSessionStore: SessionStore {
         guard let data = try? JSONEncoder().encode(session) else {
             throw SessionStoreError.encodingFailure
         }
-        let update = SecItemUpdate(
+        let update = keychain.update(
             baseQuery as CFDictionary,
-            [kSecValueData as String: data] as CFDictionary
+            attributes: [kSecValueData as String: data] as CFDictionary
         )
         if update == errSecSuccess { return }
         guard update == errSecItemNotFound else {
@@ -99,10 +125,10 @@ public final class KeychainSessionStore: SessionStore {
         var add = baseQuery
         add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         add[kSecValueData as String] = data
-        var status = SecItemAdd(add as CFDictionary, nil)
+        var status = keychain.add(add as CFDictionary)
         if status == errSecDuplicateItem {
             _ = try? remove()
-            status = SecItemAdd(add as CFDictionary, nil)
+            status = keychain.add(add as CFDictionary)
         }
         guard status == errSecSuccess else {
             throw SessionStoreError.keychainFailure(status)
@@ -117,7 +143,7 @@ public final class KeychainSessionStore: SessionStore {
     /// Remove o item e reporta falha (errSecItemNotFound conta como sucesso).
     @discardableResult
     public func remove() throws -> Bool {
-        let status = SecItemDelete(baseQuery as CFDictionary)
+        let status = keychain.delete(baseQuery as CFDictionary)
         if status == errSecSuccess { return true }
         if status == errSecItemNotFound { return false }
         throw SessionStoreError.keychainFailure(status)
