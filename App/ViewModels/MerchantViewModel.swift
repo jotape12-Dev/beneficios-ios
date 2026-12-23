@@ -25,7 +25,16 @@ final class MerchantViewModel {
     private(set) var canRetrySameKey: Bool = false
     private(set) var lastPurchaseReceipt: PurchaseReceipt?
     /// 202: compra aguardando OTP do colaborador. NÃO houve débito; não entra no histórico de estorno.
-    private(set) var lastPendingPurchase: PendingPurchase?
+    struct PendingItem: Identifiable {
+        let purchase: PendingPurchase
+        let cents: Int64
+        var id: UUID { purchase.compraPendenteId }
+        var error: String?
+    }
+
+    private(set) var pendingItems: [PendingItem] = []
+    var lastPendingPurchase: PendingPurchase? { pendingItems.first?.purchase }
+    private var generation = 0
 
     private(set) var sessionHistory: [SessionPurchaseItem] = []
 
@@ -73,6 +82,8 @@ final class MerchantViewModel {
 
     /// Logout / 401 (P18): descarta a tentativa e a chave de idempotência pendentes.
     func resetPurchaseAttempt() {
+        generation += 1
+        pendingItems.removeAll()
         purchaseAttempt.reset()
         canRetrySameKey = false
     }
@@ -88,7 +99,7 @@ final class MerchantViewModel {
         purchaseError = nil
         canRetrySameKey = false
         lastPurchaseReceipt = nil
-        lastPendingPurchase = nil
+        pendingItems.removeAll { $0.purchase.expiraEm <= Date() }
 
         guard let carteiraId = parsedWalletId else {
             purchaseError = AmountInput.walletHelp
@@ -109,29 +120,76 @@ final class MerchantViewModel {
                 using: api
             )
             guard case .approved(let receipt) = result else {
-                lastPendingPurchase = result.pending
+                if let pending = result.pending {
+                    pendingItems.insert(PendingItem(purchase: pending, cents: valorCentavos), at: 0)
+                }
                 amountInput = ""
                 return
             }
-            lastPurchaseReceipt = receipt
-            amountInput = ""   // U3: um segundo toque não recobra o mesmo valor
-            if !sessionHistory.contains(where: { $0.lancamentoId == receipt.lancamentoId }) {
-                sessionHistory.insert(
-                    SessionPurchaseItem(
-                        lancamentoId: receipt.lancamentoId,
-                        carteiraId: receipt.carteiraId,
-                        valorCentavos: receipt.valorCentavos,
-                        estornada: false
-                    ),
-                    at: 0
-                )
-            }
+            amountInput = ""
+            record(receipt)
         } catch {
             // N2: alreadyInFlight e superseded (geração antiga) são no-op: sem mensagem e sem reset.
             if error is PurchaseAttemptError { return }
             if ErrorMessageMapper.isSessionExpired(error) { handleExpired(); return }
             canRetrySameKey = ErrorMessageMapper.isRetryablePurchaseError(error)
             purchaseError = ErrorMessageMapper.message(for: error, context: .purchase)
+        }
+    }
+
+    private func record(_ receipt: PurchaseReceipt) {
+        lastPurchaseReceipt = receipt
+        if !sessionHistory.contains(where: { $0.lancamentoId == receipt.lancamentoId }) {
+            sessionHistory.insert(
+                SessionPurchaseItem(
+                    lancamentoId: receipt.lancamentoId,
+                    carteiraId: receipt.carteiraId,
+                    valorCentavos: receipt.valorCentavos,
+                    estornada: false
+                ),
+                at: 0
+            )
+        }
+    }
+
+    static func validCode(_ code: String) -> Bool {
+        code.utf8.count == 6 && code.utf8.allSatisfy { (48...57).contains($0) }
+    }
+
+    func confirm(id: UUID, code: String) async {
+        guard !isSubmittingPurchase, Self.validCode(code),
+              let index = pendingItems.firstIndex(where: { $0.id == id }),
+              let confirmations = api as? any PurchaseConfirmationAPI else { return }
+        guard pendingItems[index].purchase.expiraEm > Date() else {
+            pendingItems.remove(at: index)
+            purchaseError = ErrorMessageMapper.message(for: APIError.confirmationExpired)
+            return
+        }
+        let current = generation
+        isSubmittingPurchase = true
+        defer { isSubmittingPurchase = false }
+        pendingItems[index].error = nil
+        purchaseError = nil
+        lastPurchaseReceipt = nil
+        do {
+            let receipt = try await confirmations.confirmPurchase(pendingId: id, code: code)
+            guard generation == current else { return }
+            pendingItems.remove(at: index)
+            record(receipt)
+        } catch {
+            guard generation == current else { return }
+            if ErrorMessageMapper.isSessionExpired(error) { handleExpired(); return }
+            switch error as? APIError {
+            case .confirmationExpired, .confirmationExhausted, .notFound:
+                pendingItems.remove(at: index)
+                purchaseError = ErrorMessageMapper.message(for: error)
+            case .unprocessable:
+                pendingItems[index].error = "Saldo insuficiente. A compra continua pendente."
+            case .network, .server, .decoding:
+                pendingItems[index].error = "Resultado incerto. Confira o extrato antes de iniciar outra compra."
+            default:
+                pendingItems[index].error = ErrorMessageMapper.message(for: error)
+            }
         }
     }
 

@@ -104,7 +104,7 @@ struct AttemptDetailView: View {
                 }
                 if h.status == .pendingConfirmation {
                     Section {
-                        Label("Esta compra aguarda confirmação no fluxo oficial com o estabelecimento. Nada foi debitado.",
+                        Label("Compra pendente, sem débito. " + DiagnosisText.confirmationInstructions,
                               systemImage: "clock")
                             .accessibilityIdentifier("attempt.pendingNotice")
                     }

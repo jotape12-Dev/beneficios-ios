@@ -7,6 +7,12 @@ struct CollaboratorView: View {
 
     var body: some View {
         List {
+            NavigationLink {
+                ConfirmationsView(model: model)
+            } label: {
+                Label("Confirmações", systemImage: "lock.shield")
+            }
+            .accessibilityIdentifier("collaborator.confirmations")
             if let attempts {
                 Section {
                     NavigationLink {
@@ -124,4 +130,79 @@ struct StatementRow: View {
                                  estabelecimentoId: nil, lancamentoEstornadoId: nil, criadoEm: Date())],
         number: 0, size: 20, totalElements: 1, totalPages: 1)))
     return NavigationStack { CollaboratorView(model: CollaboratorViewModel(api: api, onSessionExpired: {})) }
+}
+
+private struct ConfirmationsView: View {
+    let model: CollaboratorViewModel
+    @Environment(\.scenePhase) private var phase
+    @State private var items: [PendingConfirmation] = []
+    @State private var revealed: UUID?
+    @State private var error: String?
+    @State private var loading = false
+    @State private var generation = 0
+
+    var body: some View {
+        List {
+            Text("Confira o valor e a referência com o estabelecimento. Só informe o código no caixa se reconhecer a compra. Nunca o envie ao assistente.")
+            if loading {
+                ProgressView("Buscando confirmações…")
+            } else if let error {
+                Text(error).foregroundStyle(.red)
+            } else if items.isEmpty {
+                Text("Nenhuma compra aguardando confirmação.")
+            }
+            if phase == .active {
+                ForEach(items) { item in
+                    Section(CategoryLabel.text(for: item.categoria)) {
+                        Text(Money.format(cents: item.valorCentavos)).font(.title2.bold())
+                        Text("Referência \(item.id.lowercasedString)").font(.footnote.monospaced())
+                        Text("Expira às \(item.expiraEm.formatted(date: .omitted, time: .standard))")
+                        if revealed == item.id {
+                            Text(verbatim: item.codigo)
+                                .font(.largeTitle.monospacedDigit())
+                                .privacySensitive()
+                        }
+                        Button(revealed == item.id ? "Ocultar código" : "Mostrar código") {
+                            revealed = revealed == item.id ? nil : item.id
+                        }
+                        .accessibilityIdentifier("confirmation.reveal")
+                    }
+                }
+            }
+            Button("Atualizar") { generation += 1 }.disabled(loading)
+        }
+        .navigationTitle("Confirmações")
+        .task(id: generation) {
+            guard phase == .active else { return }
+            loading = true
+            revealed = nil
+            items = []
+            error = nil
+            do {
+                let result = try await model.loadConfirmations()
+                guard !Task.isCancelled else { return }
+                items = result.filter { $0.expiraEm > Date() }
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.error = ErrorMessageMapper.message(for: error)
+            }
+            loading = false
+            while let next = items.map(\.expiraEm).min() {
+                do { try await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow))) }
+                catch { return }
+                guard !Task.isCancelled else { return }
+                items.removeAll { $0.expiraEm <= Date() }
+            }
+        }
+        .onChange(of: phase) { _, _ in
+            clear()
+            generation += 1
+        }
+        .onDisappear { clear() }
+    }
+
+    private func clear() {
+        revealed = nil
+        items = []
+    }
 }

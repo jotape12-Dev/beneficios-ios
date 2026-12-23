@@ -43,6 +43,8 @@ enum ErrorMessageMapper {
             default:
                 return "Operação não permitida para os dados informados."
             }
+        case .conflict("Há confirmações pendentes demais para esta carteira") where context == .purchase:
+            return "Limite de pendências da carteira atingido. Conclua uma compra pendente ou aguarde o vencimento."
         case .conflict:
             switch context {
             case .reversal: return "Esta compra já foi estornada."
@@ -52,7 +54,7 @@ enum ErrorMessageMapper {
         case .confirmationCodeInvalid:
             return "Código de confirmação incorreto. Confira com o colaborador e tente novamente."
         case .confirmationExpired:
-            return "A confirmação expirou ou já foi usada. Inicie uma nova compra."
+            return "A confirmação expirou ou já foi usada. Confira o extrato antes de iniciar outra compra."
         case .confirmationExhausted:
             return "Tentativas de confirmação esgotadas para esta compra. Inicie uma nova compra."
         case .lockTimeout:
