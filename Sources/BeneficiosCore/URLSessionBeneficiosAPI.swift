@@ -15,9 +15,8 @@ public final class URLSessionBeneficiosAPI: BeneficiosAPI, SessionAPI, PurchaseC
         case confirmation
     }
 
-    /// `detail` emitido pelo `ApiExceptionHandler` do Java para OTP incorreto. Única forma de separar esse 401
-    /// do 401 do filtro de segurança (token ausente/expirado) na MESMA rota. Se o texto mudar no servidor,
-    /// o 401 cai no lado seguro (`sessionExpired`), nunca no contrário.
+    /// Este detalhe permite mostrar uma mensagem específica. Outros 401 da confirmação são
+    /// ambíguos e o decorador autenticado os trata sem repetir o POST nem encerrar a sessão.
     static let confirmationCodeInvalidDetail = "Código de confirmação inválido"
 
     public let baseURL: URL

@@ -1,7 +1,7 @@
 import Foundation
 
-/// Decorador que aplica a política de sessão a TODA rota autenticada: renovação preventiva, uma única repetição
-/// após `sessionExpired` e single-flight (ver `SessionManager`). O cliente base deve ler o token de
+/// Todas as rotas autenticadas usam renovação preventiva. Somente as rotas que permitem repetição
+/// usam o retry de `SessionManager.perform`. O cliente base deve ler o token de
 /// `SessionManager.accessToken` no `tokenProvider`, para a repetição sair com o token renovado.
 ///
 /// - `login` passa direto (não há sessão a renovar).
@@ -50,7 +50,15 @@ public final class AuthenticatedBeneficiosAPI: BeneficiosAPI, PurchaseConfirmati
     }
 
     public func confirmPurchase(pendingId: UUID, code: String) async throws -> PurchaseReceipt {
-        try await sessions.perform { try await self.base.confirmPurchase(pendingId: pendingId, code: code) }
+        try await sessions.performOnce {
+            do {
+                return try await self.base.confirmPurchase(pendingId: pendingId, code: code)
+            } catch APIError.sessionExpired {
+                // Um 401 do POST também pode ser erro de código com texto diferente.
+                // A rejeição do refresh preventivo ocorre fora deste bloco e encerra a sessão.
+                throw APIError.confirmationUnauthorized
+            }
+        }
     }
 
     public func attempts(_ query: AttemptQuery) async throws -> AttemptPage {

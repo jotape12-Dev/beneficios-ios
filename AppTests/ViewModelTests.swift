@@ -430,6 +430,25 @@ final class MerchantViewModelTests: XCTestCase {
         XCTAssertTrue(vm.pendingItems.isEmpty)
     }
 
+    func testAmbiguousConfirmationKeepsPendingUntilAnotherTap() async {
+        let api = MockBeneficiosAPI()
+        let vm = make(api) { XCTFail("401 ambíguo não deve encerrar a sessão") }
+        let id = UUID()
+        let pending = PendingPurchase(compraPendenteId: id, expiraEm: Date().addingTimeInterval(300))
+        api.enqueuePurchaseResult(.success(.pending(pending)))
+        api.enqueueConfirm(.failure(APIError.confirmationUnauthorized))
+        api.enqueueConfirm(.success(Fx.purchase(42)))
+        await vm.submitPurchase()
+        await vm.confirm(id: id, code: syntheticCode)
+        XCTAssertEqual(api.recordedConfirmations, [id])
+        XCTAssertEqual(vm.pendingItems.map(\.id), [id])
+        XCTAssertTrue(vm.pendingItems.first?.error?.contains("pode ter sido contada") == true)
+        XCTAssertTrue(vm.sessionHistory.isEmpty)
+        await vm.confirm(id: id, code: syntheticCode)
+        XCTAssertEqual(api.recordedConfirmations, [id, id])
+        XCTAssertEqual(vm.sessionHistory.map(\.id), [42])
+    }
+
     func testExpiredLocallyDoesNotSendCode() async {
         let api = MockBeneficiosAPI()
         let vm = make(api)

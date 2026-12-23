@@ -96,6 +96,20 @@ public final class SessionManager: @unchecked Sendable {
         return try await refresh(replacing: current.accessToken)
     }
 
+    /// A renovação preventiva pode suspender enquanto o usuário troca de conta.
+    private func prepareRequest() async throws -> (generation: Int, token: String) {
+        let gen = currentGeneration
+        let token = try await validSession().accessToken
+        guard currentGeneration == gen else { throw APIError.sessionExpired }
+        return (gen, token)
+    }
+
+    /// Para operações que consomem uma tentativa mesmo quando retornam 401.
+    func performOnce<T: Sendable>(_ operation: @Sendable () async throws -> T) async throws -> T {
+        _ = try await prepareRequest()
+        return try await operation()
+    }
+
     /// Executa `operation` com sessão válida; em `sessionExpired`, renova uma vez e repete uma vez.
     /// `operation` deve ler o token do `tokenProvider` (via `accessToken`) no momento do envio.
     ///
@@ -104,9 +118,7 @@ public final class SessionManager: @unchecked Sendable {
     /// Limite: entre a checagem e o envio há uma janela curta em que uma troca de sessão faria o envio sair com o
     /// token novo (mesma janela do `tokenProvider` anterior); o servidor continua autorizando por token.
     public func perform<T: Sendable>(_ operation: @Sendable () async throws -> T) async throws -> T {
-        let gen = currentGeneration
-        let used = try await validSession().accessToken
-        guard currentGeneration == gen else { throw APIError.sessionExpired }
+        let (gen, used) = try await prepareRequest()
         do {
             return try await operation()
         } catch APIError.sessionExpired {

@@ -40,8 +40,19 @@ final class ConfirmationUITests: XCTestCase {
 
     private func enter(_ value: String, in field: XCUIElement) {
         XCTAssertTrue(field.waitForExistence(timeout: 15))
-        field.tap()
-        field.typeText(value)
+        // O campo pode existir antes de receber foco. Um teclado físico também
+        // permite digitar, mesmo sem teclado na tela. Repita só o toque.
+        let focus = NSPredicate(format: "hasKeyboardFocus == true")
+        for _ in 0..<3 {
+            guard field.wait(for: \.isHittable, toEqual: true, timeout: 5) else { continue }
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let ready = XCTNSPredicateExpectation(predicate: focus, object: field)
+            if XCTWaiter.wait(for: [ready], timeout: 3) == .completed {
+                field.typeText(value)
+                return
+            }
+        }
+        XCTFail("Campo sem foco de teclado: \(field.identifier)")
     }
 
     private func launch(_ role: String) {

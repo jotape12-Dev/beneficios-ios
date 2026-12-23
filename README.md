@@ -14,6 +14,8 @@ Use duas sessões simultâneas, uma no caixa e outra no aparelho do colaborador.
 
 O prazo padrão é de cinco minutos. Há até duas pendências por carteira. Ao atingir o limite, conclua uma delas ou aguarde o vencimento. Cada erro de código conta uma tentativa. O Java responde com 401 inclusive no terceiro erro e sinaliza o bloqueio com 423 na próxima tentativa. Um 409 na confirmação pode significar vencimento ou uso anterior. Se a resposta se perder, confira o extrato antes de cobrar de novo.
 
+Cada toque em **Confirmar compra** envia o código no máximo uma vez. Se a sessão venceu ou está perto de vencer, o app tenta renová-la antes do envio. Se o servidor rejeitar essa renovação, o app encerra a sessão sem enviar o código. Um 401 da confirmação pode indicar um erro de código já contabilizado. O app mantém a pendência e a sessão, limpa o campo e aguarda nova digitação e novo toque.
+
 O caixa mantém as referências só na sessão atual. Sair ou fechar o app pode deixá-las inacessíveis até vencerem. A tela do colaborador oculta o código ao perder o foco. Atualize a lista para verificar se a compra ainda está pendente.
 
 | Caixa antes de digitar | Carteira antes de revelar |
@@ -59,7 +61,7 @@ Decisões relevantes:
 - **Sessão**: token e expiração no Keychain (`WhenUnlockedThisDeviceOnly`). O perfil vem do claim `perfil` do JWT decodificado **sem validar assinatura**: serve só para rotear a tela; a autorização é do backend. O `SessionManager` renova a sessão com o refresh token rotativo, uma renovação por vez.
 - **Rede**: `URLSessionConfiguration.ephemeral` (sem cache em disco nem cookies), timeout 30 s por requisição e 60 s por recurso (o lock timeout do backend é 5 s e o 503 precisa chegar limpo). Nada de token/senha em log; `Session` redige o token ao imprimir.
 - **Datas**: o backend emite 0 a 9 dígitos de fração; decoder próprio.
-- **Erros**: `ProblemDetail` com todos os campos opcionais (o backend não envia `type`). 401 no login = credenciais inválidas; 401 com o detalhe de código inválido em `/confirmar` mantém a sessão. Outros 401 autenticados acionam o tratamento de sessão; 503 = tente novamente com a **mesma** chave; 422 de compra tem mensagem única (o backend usa o mesmo `detail` para saldo e categoria).
+- **Erros**: `ProblemDetail` com todos os campos opcionais (o backend não envia `type`). 401 no login = credenciais inválidas; 401 em `/confirmar` mantém a sessão e não dispara reenvio. O detalhe reconhecido permite mostrar a mensagem específica de código incorreto. Outros 401 autenticados acionam o tratamento de sessão; 503 = tente novamente com a **mesma** chave; 422 de compra tem mensagem única (o backend usa o mesmo `detail` para saldo e categoria).
 - **Idempotência**: a chave nasce na primeira tentativa e é reutilizada após 503, rede/timeout, 500/502/504 e resposta ilegível; nova após 2xx, mudança de carteira/valor ou erro definitivo. `reset()` (logout/401) libera a tentativa em voo; um envio antigo que terminar depois é descartado (`superseded`). `alreadyInFlight` e `superseded` são no-op para a UI.
 - **ATS**: exceção só em Debug (`NSAllowsLocalNetworking`); Release exige https (checado em CI por `scripts/check-ats.sh`).
 

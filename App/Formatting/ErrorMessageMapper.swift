@@ -53,6 +53,8 @@ enum ErrorMessageMapper {
             }
         case .confirmationCodeInvalid:
             return "Código de confirmação incorreto. Confira com o colaborador e tente novamente."
+        case .confirmationUnauthorized:
+            return "Confirmação recusada. A tentativa pode ter sido contada. Confira o código antes de tentar novamente."
         case .confirmationExpired:
             return "A confirmação expirou ou já foi usada. Confira o extrato antes de iniciar outra compra."
         case .confirmationExhausted:

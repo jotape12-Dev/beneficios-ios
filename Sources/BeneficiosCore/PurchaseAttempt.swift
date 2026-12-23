@@ -110,7 +110,7 @@ public final class PurchaseAttempt: @unchecked Sendable {
         case .lockTimeout, .network, .server, .decoding:
             return false
         case .invalidCredentials, .sessionExpired, .forbidden, .notFound, .validation, .unprocessable, .conflict,
-             .confirmationCodeInvalid, .confirmationExpired, .confirmationExhausted:
+             .confirmationCodeInvalid, .confirmationUnauthorized, .confirmationExpired, .confirmationExhausted:
             return true
         }
     }
