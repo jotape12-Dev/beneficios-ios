@@ -1,6 +1,6 @@
 # Beneficios iOS
 
-App iOS de **estudo** (SwiftUI, iOS 17+) que consome a API de benefícios corporativos (`beneficios-api`). Três perfis: **Colaborador** (saldo, carteiraId copiável, extrato paginado, tentativas de compra e diagnóstico de recusas), **Estabelecimento** (compra com idempotência, confirmação e estorno) e **RH** (crédito em carteira). Sem dependências de terceiros.
+App iOS de **estudo** (SwiftUI, iOS 17+) que consome a API de benefícios corporativos (`beneficios-api`). Três perfis: **Colaborador** (saldo, carteiraId copiável, extrato paginado, tentativas de compra e diagnóstico de recusas), **Estabelecimento** (compra com idempotência, confirmação, histórico de vendas e estorno) e **RH** (crédito em carteira). Sem dependências de terceiros.
 
 > Dados fictícios. **Não é produção.** Nenhum segredo, e-mail pessoal ou empresa real no repositório.
 
@@ -10,7 +10,7 @@ Use duas sessões simultâneas, uma no caixa e outra no aparelho do colaborador.
 
 1. O estabelecimento toca em **Cobrar**. A resposta `202` traz referência e validade. A compra fica pendente, sem débito e sem opção de estorno.
 2. O colaborador abre **Minha carteira → Confirmações** e toca em **Atualizar** se necessário. Confere valor e referência com o caixa antes de tocar em **Mostrar código**. Só o titular recebe o código pelo `GET /carteiras/me/confirmacoes`. Informe os seis dígitos apenas ao caixa. O assistente fica fora desse fluxo.
-3. O caixa digita o código na pendência correspondente e toca em **Confirmar compra**. O app envia `POST /compras/{id}/confirmar`. Só o `201` gera recibo e habilita o estorno no histórico da sessão.
+3. O caixa digita o código na pendência correspondente e toca em **Confirmar compra**. O app envia `POST /compras/{id}/confirmar`. Só o `201` gera recibo e habilita o estorno.
 
 O prazo padrão de confirmação é de cinco minutos. Na mesma carteira, o limite é de **duas pendências por estabelecimento** e **cinco no total**, somando todos os estabelecimentos. O Java conta as compras não confirmadas criadas nos últimos cinco minutos, inclusive as que esgotaram as tentativas. Só a confirmação libera uma vaga antes de terminar esse prazo, contado desde a criação de cada pendência.
 
@@ -65,7 +65,7 @@ Decisões relevantes:
 - **Sessão**: token e expiração no Keychain (`WhenUnlockedThisDeviceOnly`). O perfil vem do claim `perfil` do JWT decodificado **sem validar assinatura**: serve só para rotear a tela; a autorização é do backend. O `SessionManager` renova a sessão com o refresh token rotativo, uma renovação por vez.
 - **Rede**: `URLSessionConfiguration.ephemeral` (sem cache em disco nem cookies), timeout 30 s por requisição e 60 s por recurso (o lock timeout do backend é 5 s e o 503 precisa chegar limpo). Nada de token/senha em log; `Session` redige o token ao imprimir.
 - **Datas**: o backend emite 0 a 9 dígitos de fração; decoder próprio.
-- **Erros**: `ProblemDetail` com todos os campos opcionais (o backend não envia `type`). 401 no login = credenciais inválidas; 401 em `/confirmar` mantém a sessão e não dispara reenvio. O detalhe reconhecido permite mostrar a mensagem específica de código incorreto. Outros 401 autenticados acionam o tratamento de sessão; 503 = tente novamente com a **mesma** chave; 422 de compra tem mensagem única (o backend usa o mesmo `detail` para saldo e categoria).
+- **Erros**: `ProblemDetail` com todos os campos opcionais (o backend não envia `type`). 401 no login = credenciais inválidas; 401 em `/confirmar` mantém a sessão e não dispara reenvio. O detalhe reconhecido permite mostrar a mensagem específica de código incorreto. Um 401 no estorno renova a sessão, mas não reenvia: o app pede um novo toque. Outros 401 autenticados acionam o tratamento de sessão; 503 = tente novamente com a **mesma** chave; 422 de compra tem mensagem única (o backend usa o mesmo `detail` para saldo e categoria).
 - **Idempotência**: a chave nasce na primeira tentativa e é reutilizada após 503, rede/timeout, 500/502/504 e resposta ilegível; nova após 2xx, mudança de carteira/valor ou erro definitivo. `reset()` (logout/401) libera a tentativa em voo; um envio antigo que terminar depois é descartado (`superseded`). `alreadyInFlight` e `superseded` são no-op para a UI.
 - **ATS**: exceção só em Debug (`NSAllowsLocalNetworking`); Release exige https (checado em CI por `scripts/check-ats.sh`).
 
@@ -105,13 +105,15 @@ xcodebuild test -project BeneficiosApp.xcodeproj -scheme BeneficiosApp \
 - Os testes desse scheme independem do backend. Nas fixtures de `Tests/BeneficiosCoreTests/Fixtures` o token está redigido.
 - Cada `xcodebuild` imprime um "Executed N tests" **por bundle** (Core e App); some os dois.
 
-### Confirmação contra Java local
+### Testes de interface contra Java local
 
 Use o seed padrão da API em uma base **isolada e descartável**, sem pendências anteriores. O teste credita a carteira de demonstração, cria uma compra, verifica o saldo antes e depois de errar o código, confirma pelo caixa e repete o POST para conferir que o saldo caiu uma única vez. O teste consulta o código como titular e o digita com `typeText`. O `.xcresult` pode conter o texto digitado. Mantenha o resultado local e descarte-o após a verificação. Uma segunda compra fica pendente para as capturas do caixa e da carteira, ambas com o código oculto. Descarte a base ao final.
 
 O segundo teste copia o identificador da carteira de refeição como colaborador, entra como estabelecimento e verifica se o toque em **Colar** preenche o campo com o mesmo identificador. Ele substitui o conteúdo da área de transferência do simulador.
 
-Com o projeto gerado e a API na porta local escolhida, execute o exemplo ajustando a porta e o simulador. Sem a variável de ambiente local os dois testes são pulados.
+O terceiro teste cria 21 compras, abre o histórico de vendas, estorna a mais recente, confere o saldo e um único estorno no servidor e carrega a segunda página. Exige a API no commit `7f9c263` ou posterior.
+
+Com o projeto gerado e a API na porta local escolhida, execute o exemplo ajustando a porta e o simulador. Sem a variável de ambiente local os três testes são pulados.
 
 ```bash
 TEST_RUNNER_CONFIRMATION_LOCAL_URL=http://127.0.0.1:19761 \
@@ -129,7 +131,9 @@ GitHub Actions, runner `macos-26`, Xcode 26.6, XcodeGen 2.49.1 (zip verificado p
 ## Limites honestos
 
 - O access token em uso não é revogado antes de expirar. Se o servidor rejeitar a renovação, a sessão termina e o app volta ao login.
-- Histórico de compras do estabelecimento existe só na sessão (a API não lista compras); é perdido ao sair/reabrir.
+- O **Histórico de vendas** vem do servidor e recarrega da primeira página ao abrir ou ao puxar a lista. Não mostra a carteira, porque a API a omite. A lista **Compras desta sessão** some ao sair.
+- O histórico exige a API no commit `7f9c263` ou posterior. Em um servidor anterior, a tela avisa que ele não oferece a função; o estorno por ID continua disponível.
+- Se a resposta de um estorno se perder, o app não reenvia. O caixa deve atualizar o histórico para saber se ele foi feito.
 - Se o resultado de uma compra for incerto (ex.: 503) e o usuário **mudar o valor e depois voltar ao original**, a chave é nova e pode haver compra duplicada real.
 - Se `reset()` (logout/401) ocorrer com uma compra em voo, o resultado desse envio é descartado (`superseded`): **a compra pode ter sido efetivada no servidor** sem aparecer no histórico da sessão.
 - O app não distingue um replay idempotente da primeira execução (a resposta é idêntica).

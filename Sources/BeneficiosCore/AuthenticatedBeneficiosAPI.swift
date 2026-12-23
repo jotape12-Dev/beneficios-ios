@@ -7,9 +7,10 @@ import Foundation
 /// - `login` passa direto (não há sessão a renovar).
 /// - `purchase` repetida após 401 reutiliza a MESMA Idempotency-Key: o 401 do filtro acontece antes do domínio,
 ///   então nada foi processado; se tiver sido, o servidor devolve o replay.
+/// - `reverse` é enviado no máximo uma vez por chamada: após 401 renova a sessão, mas não repete.
 /// - Erros que não são `sessionExpired` (inclusive OTP incorreto) passam sem renovar.
-public final class AuthenticatedBeneficiosAPI: BeneficiosAPI, PurchaseConfirmationAPI, AttemptsAPI, @unchecked Sendable {
-    public typealias Base = BeneficiosAPI & PurchaseConfirmationAPI & AttemptsAPI
+public final class AuthenticatedBeneficiosAPI: BeneficiosAPI, PurchaseConfirmationAPI, AttemptsAPI, SalesAPI, @unchecked Sendable {
+    public typealias Base = BeneficiosAPI & PurchaseConfirmationAPI & AttemptsAPI & SalesAPI
 
     private let base: any Base
     public let sessions: SessionManager
@@ -42,7 +43,11 @@ public final class AuthenticatedBeneficiosAPI: BeneficiosAPI, PurchaseConfirmati
     }
 
     public func reverse(compraId: Int64) async throws -> ReversalReceipt {
-        try await sessions.perform { try await self.base.reverse(compraId: compraId) }
+        try await sessions.performOnce(renewingWith: .reversalUnauthorized) { try await self.base.reverse(compraId: compraId) }
+    }
+
+    public func sales(page: Int, size: Int) async throws -> SalesPage {
+        try await sessions.perform { try await self.base.sales(page: page, size: size) }
     }
 
     public func confirmations() async throws -> [PendingConfirmation] {

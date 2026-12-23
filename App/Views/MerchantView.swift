@@ -68,9 +68,19 @@ struct MerchantView: View {
                     .accessibilityIdentifier("merchant.receipt")
                 }
             }
+            if let sales = model.sales {
+                Section {
+                    NavigationLink {
+                        SalesHistoryView(merchant: model, model: sales)
+                    } label: {
+                        Label("Histórico de vendas", systemImage: "clock.arrow.circlepath")
+                    }
+                    .accessibilityIdentifier("merchant.sales")
+                }
+            }
             Section("Compras desta sessão") {
                 if model.sessionHistory.isEmpty {
-                    Text("Nenhuma compra nesta sessão. O histórico é perdido ao sair.")
+                    Text("Nenhuma compra nesta sessão.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 ForEach(model.sessionHistory) { item in
@@ -88,7 +98,7 @@ struct MerchantView: View {
                                 reversalTarget = item.lancamentoId; reversalIsManual = false; showReversalAlert = true
                             }
                             .buttonStyle(.bordered)
-                            .disabled(model.reversingPurchaseId != nil || model.isReversingManual)
+                            .disabled(model.isReversing)
                             .accessibilityLabel("Estornar compra \(item.lancamentoId)")
                             .accessibilityIdentifier("merchant.history.reverse.\(item.lancamentoId)")
                         }
@@ -104,7 +114,7 @@ struct MerchantView: View {
                     dismissKeyboard()
                     reversalTarget = model.parsedManualReversalId ?? 0; reversalIsManual = true; showReversalAlert = true
                 }
-                    .disabled(model.parsedManualReversalId == nil || model.isReversingManual || model.reversingPurchaseId != nil)
+                    .disabled(model.parsedManualReversalId == nil || model.isReversing)
                     .accessibilityIdentifier("merchant.manual.submit")
             }
             if let error = model.reversalError {

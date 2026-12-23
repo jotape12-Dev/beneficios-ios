@@ -60,6 +60,20 @@ final class APIClientTests: XCTestCase {
         XCTAssertGreaterThan(estorno.criadoEm, debito.criadoEm)
     }
 
+    func testSalesPageDecodesWithoutWallet() async throws {
+        FakeURLProtocol.reset([try fixture("vendas_200").reply])
+        let page = try await makeAPI().sales(page: 3, size: 20)
+        let request = FakeURLProtocol.requests[0]
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/estabelecimentos/me/vendas")
+        XCTAssertEqual(request.url?.query, "page=3&size=20")
+        XCTAssertEqual(page.content.map(\.lancamentoId), [4, 3, 2])
+        XCTAssertEqual(page.content.map(\.valorCentavos), [990, 2550, 1500])
+        XCTAssertEqual(page.content.map(\.estornada), [false, true, false])
+        XCTAssertEqual(page.content.map { $0.estornadaEm != nil }, [false, true, false])
+        XCTAssertEqual(page.totalPages, 1)
+    }
+
     func testEmptyStatement() async throws {
         FakeURLProtocol.reset([try fixture("extrato_200_vazio").reply])
         let page = try await makeAPI().statement(page: 0, size: 20)

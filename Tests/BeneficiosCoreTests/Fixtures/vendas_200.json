@@ -1,0 +1,36 @@
+{
+  "_meta": {
+    "endpoint": "GET /estabelecimentos/me/vendas",
+    "status": 200,
+    "contentType": "application/json",
+    "backendSha": "7f9c2633273e20f1ce59e0cf660925a3b97e52a2",
+    "notes": "Vendas do estabelecimento, uma delas estornada; estornadaEm só existe na estornada."
+  },
+  "body": {
+    "content": [
+      {
+        "lancamentoId": 4,
+        "valorCentavos": 990,
+        "criadoEm": "2026-12-23T03:59:34.932599Z",
+        "estornada": false
+      },
+      {
+        "lancamentoId": 3,
+        "valorCentavos": 2550,
+        "criadoEm": "2026-12-23T03:59:34.922113Z",
+        "estornada": true,
+        "estornadaEm": "2026-12-23T03:59:34.942942Z"
+      },
+      {
+        "lancamentoId": 2,
+        "valorCentavos": 1500,
+        "criadoEm": "2026-12-23T03:59:34.904350Z",
+        "estornada": false
+      }
+    ],
+    "number": 0,
+    "size": 50,
+    "totalElements": 3,
+    "totalPages": 1
+  }
+}

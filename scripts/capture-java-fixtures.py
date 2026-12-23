@@ -166,6 +166,9 @@ def main():
     assert call(b, "POST", f"/compras/{debit_id}/estorno", token=est)[0] == 201
     time.sleep(a.otp_ttl_seconds + 1.5)
 
+    rec.save("vendas_200", "GET /estabelecimentos/me/vendas",
+             call(b, "GET", "/estabelecimentos/me/vendas?page=0&size=50", token=est), 200,
+             "Vendas do estabelecimento, uma delas estornada; estornadaEm só existe na estornada.")
     page = call(b, "GET", "/carteiras/me/tentativas?limit=50", token=colab)
     rec.save("tentativas_200", "GET /carteiras/me/tentativas", page, 200,
              "Lista com REVERSED, DECLINED (saldo e categoria), APPROVED, EXHAUSTED e EXPIRED projetado.")

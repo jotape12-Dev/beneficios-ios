@@ -41,6 +41,7 @@ final class AuthenticatedRoutesTests: XCTestCase {
             ("purchase", "compra_201", "chave-fixa-1",
              { _ = try await $0.purchase(carteiraId: self.cart, valorCentavos: 1000, idempotencyKey: "chave-fixa-1") }),
             ("reverse", "estorno_201", nil, { _ = try await $0.reverse(compraId: 7) }),
+            ("sales", "vendas_200", nil, { _ = try await $0.sales(page: 0, size: 20) }),
             ("confirmations", "confirmacoes_200", nil, { _ = try await $0.confirmations() }),
             ("confirmPurchase", "confirmar_201", nil, { _ = try await $0.confirmPurchase(pendingId: pending, code: "000000") }),
             ("attempts", "tentativas_200", nil, { _ = try await $0.attempts(try AttemptQuery()) }),
@@ -149,6 +150,18 @@ final class AuthenticatedRoutesTests: XCTestCase {
             expect(store.load()?.refreshToken == "rt-1", "sessão alterada após 401")
             return problems
         }
+        if route.name == "reverse" {
+            do {
+                try await route.call(api)
+                problems.append("401 aceito como estorno")
+            } catch {
+                expect(error as? APIError == .reversalUnauthorized, "401 do estorno deve pedir novo toque")
+            }
+            expect(FakeURLProtocol.requests.map { $0.url?.path } == ["/compras/7/estorno", "/auth/refresh"],
+                   "após 401 o estorno deve renovar a sessão, sem reenviar")
+            expect(store.load()?.refreshToken == "rt-2", "sessão não renovada")
+            return problems
+        }
         do { try await route.call(api) } catch { problems.append("chamada lançou \(error)") }
         let reqs = FakeURLProtocol.requests
         guard reqs.count == 3 else { return problems + ["esperava 3 requisições, houve \(reqs.count)"] }
@@ -172,15 +185,15 @@ final class AuthenticatedRoutesTests: XCTestCase {
         return problems
     }
 
-    /// 401 na confirmação termina o envio. As demais rotas renovam e repetem a mesma requisição.
-    /// Só a compra leva Idempotency-Key, com o valor recebido; nas outras 8 o cabeçalho tem de estar ausente.
+    /// 401 na confirmação e no estorno termina o envio. As demais rotas renovam e repetem a mesma requisição.
+    /// Só a compra leva Idempotency-Key, com o valor recebido; nas outras 9 o cabeçalho tem de estar ausente.
     /// Todas as rotas são verificadas; a falha lista cada rota que falhou e por quê.
     func testEveryAuthenticatedRouteFollowsItsReplayPolicy() async {
         var failures: [String] = []
         for route in routes {
             for problem in await check(route) { failures.append("\(route.name): \(problem)") }
         }
-        XCTAssertEqual(routes.count, 9)
+        XCTAssertEqual(routes.count, 10)
         XCTAssertEqual(routes.filter { $0.idempotencyKey != nil }.map(\.name), ["purchase"])
         XCTAssertTrue(failures.isEmpty, "rotas com falha:\n" + failures.joined(separator: "\n"))
     }
@@ -192,6 +205,23 @@ final class AuthenticatedRoutesTests: XCTestCase {
         var failing: [String] = []
         for route in wrong where !(await check(route)).isEmpty { failing.append(route.name) }
         XCTAssertEqual(failing, ["balances", "attempt"])
+    }
+
+    func testReversalRenewsBeforeSendingOnlyOnce() async throws {
+        let token = TestSupport.validJWT()
+        FakeURLProtocol.reset([try refreshReply(access: token), try fx("estorno_201")])
+        let (api, _) = makeAPI(expiresIn: -1)
+        _ = try await api.reverse(compraId: 7)
+        XCTAssertEqual(FakeURLProtocol.requests.map { $0.url?.path }, ["/auth/refresh", "/compras/7/estorno"])
+        XCTAssertEqual(FakeURLProtocol.requests.last?.value(forHTTPHeaderField: "Authorization"), "Bearer " + token)
+    }
+
+    func testReversal401WithRejectedRefreshEndsSession() async throws {
+        FakeURLProtocol.reset([try fx("auth_401_token_expirado"), try fx("refresh_401_reuso")])
+        let (api, store) = makeAPI()
+        do { _ = try await api.reverse(compraId: 7); XCTFail() } catch { XCTAssertEqual(error as? APIError, .sessionExpired) }
+        XCTAssertEqual(FakeURLProtocol.requests.count, 2)
+        XCTAssertNil(store.load())
     }
 
     /// A compra repetida após 401 sai com a MESMA Idempotency-Key (o servidor deduplica se já processou).

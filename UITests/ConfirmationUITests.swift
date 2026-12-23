@@ -111,6 +111,53 @@ final class ConfirmationUITests: XCTestCase {
         capture("caixa-colar")
     }
 
+    /// Pagina além da primeira página, estorna uma venda e confere no servidor que houve um só estorno.
+    func testSalesHistoryReversal() async throws {
+        try configureLocalAPI()
+        let hr = try await login("rh"), owner = try await login("colaborador"), merchant = try await login("estabelecimento")
+        _ = try await request("/carteiras/\(wallet)/creditos", token: hr, body: ["valorCentavos": 60000], status: 201)
+        struct Receipt: Decodable { let lancamentoId: Int64 }
+        var ids: [Int64] = []
+        for _ in 0..<21 {
+            var purchase = URLRequest(url: try XCTUnwrap(URL(string: base + "/compras")))
+            purchase.httpMethod = "POST"
+            purchase.setValue("Bearer " + merchant, forHTTPHeaderField: "Authorization")
+            purchase.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            purchase.setValue(UUID().uuidString, forHTTPHeaderField: "Idempotency-Key")
+            purchase.httpBody = try JSONSerialization.data(withJSONObject: ["carteiraId": wallet, "valorCentavos": 1234])
+            let (data, _) = try await session.data(for: purchase)
+            ids.append(try JSONDecoder().decode(Receipt.self, from: data).lancamentoId)
+        }
+        let newest = try XCTUnwrap(ids.last), oldest = try XCTUnwrap(ids.first)
+        let before = try await balance(owner)
+
+        launch("estabelecimento")
+        let open = app.buttons["merchant.sales"]
+        for _ in 0..<4 where !open.isHittable { app.swipeUp() }
+        open.tap()
+        let reverse = app.buttons["sales.reverse.\(newest)"]
+        XCTAssertTrue(reverse.waitForExistence(timeout: 15))
+        capture("historico-de-vendas")
+        reverse.tap()
+        let alert = app.alerts["Estornar venda?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "R$ 12,34")).firstMatch.exists)
+        alert.buttons["Estornar"].tap()
+        XCTAssertTrue(app.staticTexts["sales.reversed.\(newest)"].waitForExistence(timeout: 10))
+        XCTAssertFalse(reverse.exists)
+        let after = try await balance(owner)
+        XCTAssertEqual(after, before + 1234)
+        _ = try await request("/compras/\(newest)/estorno", token: merchant, body: [:], status: 409)
+        capture("historico-estornada")
+
+        let more = app.buttons["sales.loadMore"]
+        for _ in 0..<8 where !(more.exists && more.isHittable) { app.swipeUp() }
+        more.tap()
+        let last = app.buttons["sales.reverse.\(oldest)"]
+        for _ in 0..<4 where !last.exists { app.swipeUp() }
+        XCTAssertTrue(last.waitForExistence(timeout: 10))
+    }
+
     private func submitAndWaitForCode() -> XCUIElement {
         let submit = app.buttons["merchant.submit"]
         XCTAssertTrue(submit.wait(for: \.isEnabled, toEqual: true, timeout: 10))
