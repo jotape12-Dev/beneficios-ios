@@ -38,7 +38,7 @@ struct SalesHistoryView: View {
                 .accessibilityIdentifier("sales.loadMore")
             }
         }
-        .navigationTitle("Histórico de vendas")
+        .screenTitle("Histórico de vendas")
         .refreshable {
             await model.loadFirst()
             // A lista recarregada responde ao aviso de estorno não confirmado.
@@ -60,7 +60,7 @@ struct SalesHistoryView: View {
     }
 
     private func row(_ sale: Sale) -> some View {
-        HStack {
+        AdaptiveRow {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Money.format(cents: sale.valorCentavos)).font(.body.monospacedDigit())
                 Text("#\(String(sale.id)) · \(DateFormatting.formatPtBR(sale.criadoEm))")
@@ -71,7 +71,7 @@ struct SalesHistoryView: View {
                         .accessibilityIdentifier("sales.reversed.\(sale.id)")
                 }
             }
-            Spacer(minLength: 8)
+        } trailing: {
             if merchant.reversingPurchaseId == sale.id {
                 ProgressView().accessibilityLabel("Estornando")
             } else if !sale.estornada {

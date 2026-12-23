@@ -30,6 +30,9 @@ final class HRViewModel {
         Money.parse(amountInput)
     }
 
+    /// Identificador completo, para conferir antes de creditar (o campo corta o final).
+    var walletIdToCheck: String? { parsedWalletId?.lowercasedString }
+
     /// Explica o botão desabilitado quando o identificador digitado não é um UUID.
     var walletIdHelp: String? {
         let t = walletIdInput.trimmingCharacters(in: .whitespacesAndNewlines)

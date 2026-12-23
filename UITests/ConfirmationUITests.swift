@@ -55,16 +55,20 @@ final class ConfirmationUITests: XCTestCase {
         XCTFail("Campo sem foco de teclado: \(field.identifier)")
     }
 
-    private func launch(_ role: String) {
+    private func launch(_ role: String, textSize: String? = nil) {
         app.launchEnvironment["BENEFICIOS_API_BASE_URL"] = base
         app.launchEnvironment["BENEFICIOS_DIAGNOSIS_BASE_URL"] = base
         app.launchArguments = ["-uiTestResetSession"]
+        if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launch()
         enter(role + ".demo@example.invalid", in: app.textFields["login.username"])
         enter("password", in: app.secureTextFields["login.password"])
         app.buttons["login.submit"].tap()
-        let target = role == "estabelecimento" ? app.textFields["merchant.walletId"]
-            : app.buttons["collaborator.confirmations"]
+        let target = switch role {
+        case "estabelecimento": app.textFields["merchant.walletId"]
+        case "rh": app.textFields["hr.walletId"]
+        default: app.buttons["collaborator.confirmations"]
+        }
         XCTAssertTrue(target.waitForExistence(timeout: 15))
         let deadline = Date().addingTimeInterval(12)
         repeat {
@@ -109,6 +113,54 @@ final class ConfirmationUITests: XCTestCase {
         wait(for: [pasted], timeout: 10)
         XCTAssertEqual(app.staticTexts["merchant.walletFull"].label, "Identificador completo: " + wallet)
         capture("caixa-colar")
+    }
+
+    /// Cola pelo menu do sistema e mostra o identificador inteiro antes de creditar.
+    func testHRWalletPaste() throws {
+        try configureLocalAPI()
+        launch("colaborador")
+        let copy = app.buttons["collaborator.copy.REFEICAO"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 20))
+        copy.tap()
+        app.terminate()
+        launch("rh")
+        let field = app.textFields["hr.walletId"]
+        XCTAssertFalse(app.staticTexts["hr.walletFull"].exists)
+        field.tap()
+        field.press(forDuration: 1.2)
+        let paste = app.descendants(matching: .any).matching(NSPredicate(format: "label IN {'Colar', 'Paste'}")).firstMatch
+        XCTAssertTrue(paste.waitForExistence(timeout: 5))
+        paste.tap()
+        let full = app.staticTexts["hr.walletFull"]
+        XCTAssertTrue(full.waitForExistence(timeout: 5))
+        XCTAssertEqual(full.label, "Identificador completo: " + wallet)
+        XCTAssertFalse(app.buttons["hr.submit"].isEnabled, "colar não pode liberar o crédito sem valor")
+        capture("rh-colar")
+    }
+
+    /// No maior tamanho, botão ao lado do texto partia palavras ("Es-tor-nar") e escondia a carteira.
+    func testLargestTextStacksRows() async throws {
+        try configureLocalAPI()
+        let hr = try await login("rh"), merchant = try await login("estabelecimento")
+        _ = try await request("/carteiras/\(wallet)/creditos", token: hr, body: ["valorCentavos": 1000], status: 201)
+        var purchase = URLRequest(url: try XCTUnwrap(URL(string: base + "/compras")))
+        purchase.httpMethod = "POST"
+        purchase.setValue("Bearer " + merchant, forHTTPHeaderField: "Authorization")
+        purchase.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        purchase.setValue(UUID().uuidString, forHTTPHeaderField: "Idempotency-Key")
+        purchase.httpBody = try JSONSerialization.data(withJSONObject: ["carteiraId": wallet, "valorCentavos": 1000])
+        let (_, response) = try await session.data(for: purchase)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 201)
+
+        launch("estabelecimento", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        XCTAssertGreaterThanOrEqual(app.buttons["merchant.pasteWallet"].frame.minY, app.textFields["merchant.walletId"].frame.maxY)
+        let open = app.buttons["merchant.sales"]
+        for _ in 0..<6 where !open.isHittable { app.swipeUp() }
+        open.tap()
+        let reverse = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sales.reverse.'")).firstMatch
+        XCTAssertTrue(reverse.waitForExistence(timeout: 15))
+        XCTAssertGreaterThan(reverse.frame.width, reverse.frame.height)
+        capture("vendas-maior-texto")
     }
 
     /// Pagina além da primeira página, estorna uma venda e confere no servidor que houve um só estorno.

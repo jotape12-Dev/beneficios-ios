@@ -54,7 +54,7 @@ struct AttemptsListView: View {
                     .accessibilityIdentifier("attempts.asOf")
             }
         }
-        .navigationTitle("Tentativas recentes")
+        .screenTitle("Tentativas recentes")
         .refreshable { await model.loadFirst() }
         .task { if !model.hasLoaded { await model.loadFirst() } }
     }
@@ -62,18 +62,27 @@ struct AttemptsListView: View {
 
 struct AttemptRow: View {
     let attempt: AttemptSummary
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Com tamanhos de acessibilidade, o ícone ao lado ainda estreita a linha a ponto de partir a data.
+    private var rowLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+    }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        rowLayout {
             Image(systemName: AttemptText.symbol(attempt.status)).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(AttemptText.merchant(attempt.merchantId)).font(.body)
-                Text(DateFormatting.formatPtBR(attempt.occurredAt)).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(Money.format(cents: attempt.amountCents)).font(.body.monospacedDigit())
-                Text(AttemptText.status(attempt.status)).font(.caption.weight(.semibold))
+            AdaptiveRow(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AttemptText.merchant(attempt.merchantId)).font(.body)
+                    Text(DateFormatting.formatPtBR(attempt.occurredAt)).font(.caption).foregroundStyle(.secondary)
+                }
+            } trailing: {
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
+                    Text(Money.format(cents: attempt.amountCents)).font(.body.monospacedDigit())
+                    Text(AttemptText.status(attempt.status)).font(.caption.weight(.semibold))
+                }
             }
         }
         .accessibilityElement(children: .ignore)
@@ -199,9 +208,9 @@ struct DiagnosisSection: View {
                 Button {
                     model.select(c)
                 } label: {
-                    HStack {
+                    AdaptiveRow {
                         Text(DateFormatting.formatPtBR(c.occurredAt))
-                        Spacer()
+                    } trailing: {
                         Text(Money.format(cents: c.amountCents))
                     }
                 }

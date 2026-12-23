@@ -13,6 +13,9 @@ struct HRView: View {
                     .font(.body.monospaced())
                     .accessibilityLabel("Identificador da carteira")
                     .accessibilityIdentifier("hr.walletId")
+                if let id = model.walletIdToCheck {
+                    WalletIdCheck(id: id, identifier: "hr.walletFull")
+                }
                 if let help = model.walletIdHelp {
                     Text(help).font(.footnote).foregroundStyle(.orange)
                         .accessibilityIdentifier("hr.walletHelp")
@@ -49,7 +52,7 @@ struct HRView: View {
                 }
             }
         }
-        .navigationTitle("RH")
+        .screenTitle("RH")
     }
 }
 

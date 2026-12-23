@@ -89,7 +89,7 @@ struct CollaboratorView: View {
                 }
             }
         }
-        .navigationTitle("Minha carteira")
+        .screenTitle("Minha carteira")
         .refreshable { await model.loadInitial() }
         .task { await model.loadInitial() }
     }
@@ -108,12 +108,12 @@ struct StatementRow: View {
     private var sign: String { entry.tipo == .debito ? "−" : "+" }
 
     var body: some View {
-        HStack {
+        AdaptiveRow {
             VStack(alignment: .leading) {
                 Text(title).font(.body)
                 Text(DateFormatting.formatPtBR(entry.criadoEm)).font(.caption).foregroundStyle(.secondary)
             }
-            Spacer()
+        } trailing: {
             Text("\(sign) \(Money.format(cents: entry.valorCentavos))")
                 .foregroundStyle(entry.tipo == .debito ? Color.red : Color.green)
         }
@@ -171,7 +171,7 @@ private struct ConfirmationsView: View {
             }
             Button("Atualizar") { generation += 1 }.disabled(loading)
         }
-        .navigationTitle("Confirmações")
+        .screenTitle("Confirmações")
         .task(id: generation) {
             guard phase == .active else { return }
             loading = true

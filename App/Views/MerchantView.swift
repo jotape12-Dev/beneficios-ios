@@ -7,11 +7,17 @@ struct MerchantView: View {
     @State private var showReversalAlert = false
     @State private var reversalTarget: Int64 = 0
     @State private var reversalIsManual = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Com tamanhos de acessibilidade, o botão Colar não deixa espaço para o campo.
+    private var walletLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout())
+    }
 
     var body: some View {
         Form {
             Section("Nova compra") {
-                HStack {
+                walletLayout {
                     TextField("ID da carteira (UUID)", text: $model.walletIdInput)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -25,10 +31,7 @@ struct MerchantView: View {
                     .accessibilityIdentifier("merchant.pasteWallet")
                 }
                 if let id = model.walletIdToCheck {
-                    Text(id).font(.footnote.monospaced()).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel("Identificador completo: \(id)")
-                        .accessibilityIdentifier("merchant.walletFull")
+                    WalletIdCheck(id: id, identifier: "merchant.walletFull")
                 }
                 if let help = model.walletIdHelp {
                     Text(help).font(.footnote).foregroundStyle(.orange)
@@ -84,12 +87,12 @@ struct MerchantView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 ForEach(model.sessionHistory) { item in
-                    HStack {
+                    AdaptiveRow {
                         VStack(alignment: .leading) {
                             Text("#\(item.lancamentoId) · \(Money.format(cents: item.valorCentavos))")
                             Text(item.carteiraId.lowercasedString).font(.caption2.monospaced()).foregroundStyle(.secondary)
                         }
-                        Spacer()
+                    } trailing: {
                         if item.estornada {
                             Text("Estornada").foregroundStyle(.secondary)
                                 .accessibilityIdentifier("merchant.history.reversed.\(item.lancamentoId)")
@@ -127,7 +130,7 @@ struct MerchantView: View {
                 }
             }
         }
-        .navigationTitle("Estabelecimento")
+        .screenTitle("Estabelecimento")
         .alert("Estornar compra?", isPresented: $showReversalAlert) {
             Button("Cancelar", role: .cancel) {}
             Button("Estornar", role: .destructive) {
