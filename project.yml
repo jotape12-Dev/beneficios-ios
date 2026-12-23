@@ -1,5 +1,6 @@
 name: BeneficiosApp
 options:
+  developmentLanguage: pt-BR
   bundleIdPrefix: dev.beneficios.study
   deploymentTarget:
     iOS: "17.0"

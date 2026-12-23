@@ -10,6 +10,10 @@
 	<string>$(DIAGNOSIS_BASE_URL)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>pt-BR</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Beneficios</string>
 	<key>CFBundleExecutable</key>

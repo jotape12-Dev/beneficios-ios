@@ -24,6 +24,12 @@ struct MerchantView: View {
                     .accessibilityLabel("Colar identificador da carteira")
                     .accessibilityIdentifier("merchant.pasteWallet")
                 }
+                if let id = model.walletIdToCheck {
+                    Text(id).font(.footnote.monospaced()).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel("Identificador completo: \(id)")
+                        .accessibilityIdentifier("merchant.walletFull")
+                }
                 if let help = model.walletIdHelp {
                     Text(help).font(.footnote).foregroundStyle(.orange)
                         .accessibilityIdentifier("merchant.walletHelp")

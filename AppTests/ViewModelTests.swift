@@ -529,6 +529,21 @@ final class MerchantViewModelTests: XCTestCase {
         XCTAssertEqual(Set(messages).count, 4)
     }
 
+    func testShowsTheWholeWalletIdOnlyWhenValid() {
+        let vm = make(MockBeneficiosAPI())
+        XCTAssertEqual(vm.walletIdToCheck, Fx.walletA.uuidString.lowercased())
+        vm.pasteWallet("  10000000-0000-0000-0000-000000000002\n")
+        XCTAssertEqual(vm.walletIdToCheck, "10000000-0000-0000-0000-000000000002")
+        vm.walletIdInput = "10000000-0000"
+        XCTAssertNil(vm.walletIdToCheck)
+    }
+
+    /// Sem isso, controles do sistema (como o botão Colar) aparecem em inglês.
+    func testAppDeclaresBrazilianPortuguese() {
+        XCTAssertEqual(Bundle.main.developmentLocalization, "pt-BR")
+        XCTAssertEqual(Bundle.main.preferredLocalizations, ["pt-BR"])
+    }
+
     func testSuccessAddsToSessionHistoryNewestFirstWithoutDuplicates() async {
         let api = MockBeneficiosAPI()
         api.enqueuePurchase(.success(Fx.purchase(1)))

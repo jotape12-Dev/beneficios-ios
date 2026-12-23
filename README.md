@@ -78,7 +78,7 @@ Decisões relevantes:
 3. Abra `BeneficiosApp.xcodeproj`, escolha um simulador iPhone e rode. Debug aponta para `http://localhost:8080` (`Config/Debug.xcconfig`; se o simulador não alcançar `localhost`, troque por `127.0.0.1`).
 4. Usuários fictícios do seed local (senha `password`, **só perfil local**): `rh.demo@example.invalid` (RH), `colaborador.demo@example.invalid` (Colaborador), `estabelecimento.demo@example.invalid` (Estabelecimento, REFEICAO). O app não embute senha.
 
-Em **Minha carteira**, o colaborador pode copiar o identificador da carteira. No caixa, toque em **Colar** ao lado do campo de carteira, confira o identificador e informe o valor. O app só recebe o texto após o toque e valida o UUID antes de liberar a cobrança. O RH também pode colar pelo menu do campo de texto.
+Em **Minha carteira**, o colaborador pode copiar o identificador da carteira. No caixa, toque em **Colar** ao lado do campo de carteira, confira o identificador completo, mostrado abaixo do campo, e informe o valor. O app só recebe o texto após o toque e valida o UUID antes de liberar a cobrança. O RH também pode colar pelo menu do campo de texto.
 
 ## Demonstração pública da API
 

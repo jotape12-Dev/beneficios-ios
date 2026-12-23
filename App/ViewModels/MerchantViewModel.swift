@@ -61,6 +61,9 @@ final class MerchantViewModel {
         UUID(uuidString: walletIdInput.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
+    /// O campo corta o identificador, e carteiras podem diferir só no fim: a tela mostra o valor inteiro à parte.
+    var walletIdToCheck: String? { parsedWalletId?.lowercasedString }
+
     func pasteWallet(_ text: String) {
         let id = UUID(uuidString: text.trimmingCharacters(in: .whitespacesAndNewlines))
         // Uma colagem inválida não pode deixar a carteira anterior pronta para cobrança.
