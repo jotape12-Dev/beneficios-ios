@@ -186,7 +186,7 @@ final class MerchantViewModel {
             case .unprocessable:
                 pendingItems[index].error = "Saldo insuficiente. A compra continua pendente."
             case .network, .server, .decoding:
-                pendingItems[index].error = "Resultado incerto. Confira o extrato antes de iniciar outra compra."
+                pendingItems[index].error = "Resultado incerto. \(ErrorMessageMapper.checkStatement)"
             default:
                 pendingItems[index].error = ErrorMessageMapper.message(for: error)
             }

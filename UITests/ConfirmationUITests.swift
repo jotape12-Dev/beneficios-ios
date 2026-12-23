@@ -1,6 +1,6 @@
 import XCTest
 
-/// Requer Java local isolado com seed padrão. O código fica em memória no runner.
+/// Requer Java local isolado com seed padrão. O `.xcresult` pode registrar o texto enviado por `typeText`.
 /// Capturas explícitas só com campo vazio ou código oculto.
 @MainActor
 final class ConfirmationUITests: XCTestCase {

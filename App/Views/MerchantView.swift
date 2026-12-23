@@ -134,7 +134,7 @@ private struct MerchantConfirmation: View {
             Text("Referência \(item.id.lowercasedString)").font(.footnote.monospaced())
             TimelineView(.periodic(from: .now, by: 1)) { tick in
                 if tick.date >= item.purchase.expiraEm {
-                    Text("Prazo encerrado. Confira o extrato antes de iniciar outra compra.")
+                    Text("Prazo encerrado. \(ErrorMessageMapper.checkStatement)")
                         .onAppear { code = "" }
                 } else {
                     VStack(alignment: .leading, spacing: 12) {
@@ -143,7 +143,6 @@ private struct MerchantConfirmation: View {
                             .foregroundStyle(.secondary)
                         SecureField("Código de 6 dígitos", text: $code)
                             .keyboardType(.numberPad)
-                            .textContentType(.oneTimeCode)
                             .textFieldStyle(.roundedBorder)
                             .accessibilityIdentifier("merchant.code")
                         if let error = item.error {

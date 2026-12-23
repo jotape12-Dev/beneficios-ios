@@ -479,6 +479,7 @@ final class MerchantViewModelTests: XCTestCase {
         api.enqueueConfirm(.failure(APIError.confirmationExpired))
         await vm.confirm(id: ids[0], code: syntheticCode)
         XCTAssertTrue(vm.purchaseError?.contains("expirou") == true)
+        XCTAssertTrue(vm.purchaseError?.contains("Peça ao colaborador que confira o extrato") == true)
         XCTAssertEqual(vm.pendingItems.map(\.id), [ids[1]])
         api.enqueueConfirm(.failure(APIError.confirmationExhausted))
         await vm.confirm(id: ids[1], code: syntheticCode)

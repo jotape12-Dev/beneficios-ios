@@ -12,7 +12,11 @@ Use duas sessões simultâneas, uma no caixa e outra no aparelho do colaborador.
 2. O colaborador abre **Minha carteira → Confirmações** e toca em **Atualizar** se necessário. Confere valor e referência com o caixa antes de tocar em **Mostrar código**. Só o titular recebe o código pelo `GET /carteiras/me/confirmacoes`. Informe os seis dígitos apenas ao caixa. O assistente fica fora desse fluxo.
 3. O caixa digita o código na pendência correspondente e toca em **Confirmar compra**. O app envia `POST /compras/{id}/confirmar`. Só o `201` gera recibo e habilita o estorno no histórico da sessão.
 
-O prazo padrão é de cinco minutos. Há até duas pendências por carteira. Ao atingir o limite, conclua uma delas ou aguarde o vencimento. Cada erro de código conta uma tentativa. O Java responde com 401 inclusive no terceiro erro e sinaliza o bloqueio com 423 na próxima tentativa. Um 409 na confirmação pode significar vencimento ou uso anterior. Se a resposta se perder, confira o extrato antes de cobrar de novo.
+O prazo padrão de confirmação é de cinco minutos. Na mesma carteira, o limite é de **duas pendências por estabelecimento** e **cinco no total**, somando todos os estabelecimentos. O Java conta as compras não confirmadas criadas nos últimos cinco minutos, inclusive as que esgotaram as tentativas. Só a confirmação libera uma vaga antes de terminar esse prazo, contado desde a criação de cada pendência.
+
+O app usa o relógio do aparelho para exibir as pendências e habilitar a confirmação. Se estiver adiantado, a carteira pode ocultar um código ainda válido e o caixa pode encerrar o prazo antes do servidor. O Java verifica a validade na confirmação.
+
+Cada erro de código conta uma tentativa. O Java responde com 401 inclusive no terceiro erro e sinaliza o bloqueio com 423 na próxima tentativa. Um 409 na confirmação pode significar vencimento ou uso anterior. Se a resposta se perder, peça ao colaborador que confira o extrato antes de cobrar de novo.
 
 Cada toque em **Confirmar compra** envia o código no máximo uma vez. Se a sessão venceu ou está perto de vencer, o app tenta renová-la antes do envio. Se o servidor rejeitar essa renovação, o app encerra a sessão sem enviar o código. Um 401 da confirmação pode indicar um erro de código já contabilizado. O app mantém a pendência e a sessão, limpa o campo e aguarda nova digitação e novo toque.
 
@@ -101,7 +105,7 @@ xcodebuild test -project BeneficiosApp.xcodeproj -scheme BeneficiosApp \
 
 ### Confirmação contra Java local
 
-Use o seed padrão da API em uma base **isolada e descartável**, sem pendências anteriores. O teste credita a carteira de demonstração, cria uma compra, verifica o saldo antes e depois de errar o código, confirma pelo caixa e repete o POST para conferir que o saldo caiu uma única vez. O runner consulta o código em memória como titular. Uma segunda compra fica pendente para as capturas do caixa e da carteira, ambas com o código oculto. Descarte a base ao final.
+Use o seed padrão da API em uma base **isolada e descartável**, sem pendências anteriores. O teste credita a carteira de demonstração, cria uma compra, verifica o saldo antes e depois de errar o código, confirma pelo caixa e repete o POST para conferir que o saldo caiu uma única vez. O teste consulta o código como titular e o digita com `typeText`. O `.xcresult` pode conter o texto digitado. Mantenha o resultado local e descarte-o após a verificação. Uma segunda compra fica pendente para as capturas do caixa e da carteira, ambas com o código oculto. Descarte a base ao final.
 
 Com o projeto gerado e a API na porta local escolhida, execute o exemplo ajustando a porta e o simulador. Sem a variável de ambiente local o teste é pulado.
 
