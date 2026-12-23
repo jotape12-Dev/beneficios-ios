@@ -6,7 +6,7 @@ import Foundation
 ///   (o lock_timeout do backend é 5 s: o app precisa receber o 503 limpo).
 /// - Nunca registra token, Authorization ou senha.
 /// - Mapeamento de erros: ver `map(status:data:route:)` — depende da ROTA (401 da confirmação de OTP ≠ sessão).
-public final class URLSessionBeneficiosAPI: BeneficiosAPI, SessionAPI, PurchaseConfirmationAPI, AttemptsAPI {
+public final class URLSessionBeneficiosAPI: BeneficiosAPI, SessionAPI, PurchaseConfirmationAPI, AttemptsAPI, SalesAPI {
     /// Contexto de mapeamento de erro por rota.
     enum ErrorRoute: Equatable {
         case general
@@ -141,6 +141,15 @@ public final class URLSessionBeneficiosAPI: BeneficiosAPI, SessionAPI, PurchaseC
 
     public func reverse(compraId: Int64) async throws -> ReversalReceipt {
         try await send("POST", "compras/\(compraId)/estorno")
+    }
+
+    // MARK: SalesAPI
+
+    public func sales(page: Int, size: Int) async throws -> SalesPage {
+        try await send("GET", "estabelecimentos/me/vendas", query: [
+            URLQueryItem(name: "page", value: String(page)),
+            URLQueryItem(name: "size", value: String(size))
+        ])
     }
 
     // MARK: Transporte

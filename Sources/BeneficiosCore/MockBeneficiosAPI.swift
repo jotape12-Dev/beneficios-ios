@@ -7,7 +7,7 @@ public enum MockBeneficiosAPIError: Error, Equatable, Sendable {
     case emptyQueue(String)
 }
 
-public final class MockBeneficiosAPI: BeneficiosAPI, SessionAPI, PurchaseConfirmationAPI, AttemptsAPI, @unchecked Sendable {
+public final class MockBeneficiosAPI: BeneficiosAPI, SessionAPI, PurchaseConfirmationAPI, AttemptsAPI, SalesAPI, @unchecked Sendable {
     public struct StatementCall: Equatable, Sendable {
         public let page: Int
         public let size: Int
@@ -37,6 +37,10 @@ public final class MockBeneficiosAPI: BeneficiosAPI, SessionAPI, PurchaseConfirm
     private var confirmQueue: [Result<PurchaseReceipt, Error>] = []
     private var attemptsQueue: [Result<AttemptPage, Error>] = []
     private var attemptQueue: [Result<AttemptDetail, Error>] = []
+    private var salesQueue: [Result<SalesPage, Error>] = []
+    private var _sales: [StatementCall] = []
+    private var salesGate: (@Sendable () async -> Void)?
+    private var reverseGate: (@Sendable () async -> Void)?
     private var _refreshTokens: [String] = []
     private var _logouts = 0
     private var _confirms: [UUID] = []
@@ -77,12 +81,18 @@ public final class MockBeneficiosAPI: BeneficiosAPI, SessionAPI, PurchaseConfirm
     /// Closure aguardada DENTRO de `purchase`, após registrar a chamada e antes de responder.
     public func setPurchaseGate(_ gate: (@Sendable () async -> Void)?) { lock.withLock { self.gate = gate } }
 
+    public func enqueueSales(_ r: Result<SalesPage, Error>) { lock.withLock { salesQueue.append(r) } }
+    /// Closures aguardadas DENTRO de `sales` e `reverse`, após registrar a chamada.
+    public func setSalesGate(_ gate: (@Sendable () async -> Void)?) { lock.withLock { salesGate = gate } }
+    public func setReverseGate(_ gate: (@Sendable () async -> Void)?) { lock.withLock { reverseGate = gate } }
+
     // MARK: Registro (a senha NUNCA é gravada)
     public var recordedLoginUsernames: [String] { lock.withLock { _usernames } }
     public var balancesCallCount: Int { lock.withLock { _balancesCalls } }
     public var recordedStatements: [StatementCall] { lock.withLock { _statements } }
     public var recordedCredits: [CreditCall] { lock.withLock { _credits } }
     public var recordedPurchases: [PurchaseCall] { lock.withLock { _purchases } }
+    public var recordedSales: [StatementCall] { lock.withLock { _sales } }
     public var recordedReversals: [Int64] { lock.withLock { _reversals } }
     /// Quantidade de chamadas de refresh (o valor do token não é exposto além da contagem e igualdade).
     public var recordedRefreshTokens: [String] { lock.withLock { _refreshTokens } }
@@ -125,7 +135,21 @@ public final class MockBeneficiosAPI: BeneficiosAPI, SessionAPI, PurchaseConfirm
     }
 
     public func reverse(compraId: Int64) async throws -> ReversalReceipt {
-        try lock.withLock { _reversals.append(compraId); return pop("reverse", \.reverseQueue) }.get()
+        let (result, currentGate): (Result<ReversalReceipt, Error>, (@Sendable () async -> Void)?) = lock.withLock {
+            _reversals.append(compraId)
+            return (pop("reverse", \.reverseQueue), reverseGate)
+        }
+        if let currentGate { await currentGate() }
+        return try result.get()
+    }
+
+    public func sales(page: Int, size: Int) async throws -> SalesPage {
+        let (result, currentGate): (Result<SalesPage, Error>, (@Sendable () async -> Void)?) = lock.withLock {
+            _sales.append(.init(page: page, size: size))
+            return (pop("sales", \.salesQueue), salesGate)
+        }
+        if let currentGate { await currentGate() }
+        return try result.get()
     }
 
     public func refresh(refreshToken: String) async throws -> Session {

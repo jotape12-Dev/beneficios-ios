@@ -62,6 +62,9 @@ enum ErrorMessageMapper {
             return "Tentativas de confirmação esgotadas. Esta compra ainda conta para o limite até o fim do prazo."
         case .lockTimeout:
             return "O sistema está ocupado no momento. Tente novamente."
+        case .network where context == .reversal, .server where context == .reversal, .decoding where context == .reversal:
+            // A resposta se perdeu ou não foi entendida: o estorno pode ter sido feito.
+            return "Não foi possível confirmar o estorno. Atualize o histórico de vendas antes de tentar de novo."
         case .network:
             return "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente."
         case .server:

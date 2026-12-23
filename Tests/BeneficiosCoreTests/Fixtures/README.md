@@ -38,6 +38,12 @@
 | `auth_403_perfil_errado.json` | `GET /carteiras/me/saldo` | `403` | `application/problem+json;charset=UTF-8` | — | RH tentando rota de COLABORADOR (filtro sem instance, sem type). |
 
 
+## Vendas do estabelecimento (beneficios-api 7f9c263, captura local)
+
+| Arquivo | Endpoint | HTTP | Content-Type | Observação |
+|---|---|---:|---|---|
+| `vendas_200.json` | `GET /estabelecimentos/me/vendas` | `200` | `application/json` | Três vendas, uma estornada; `estornadaEm` só existe na estornada. |
+
 ## M7 — inteligência (beneficios-api f73fd24, captura local)
 
 Capturadas por `scripts/capture-java-fixtures.py` contra a API **local** (`SPRING_PROFILES_ACTIVE=local`, seed fictício,

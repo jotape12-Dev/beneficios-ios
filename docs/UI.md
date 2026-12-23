@@ -5,7 +5,7 @@ App de estudo, dados fictícios, não é produção. SwiftUI + `@Observable`; se
 ## Fluxo
 Login → roteamento pelo claim `perfil` do JWT (só roteamento; a autorização é do backend) → uma tela por papel:
 - **Colaborador**: saldo por carteira (categoria "Refeição"/"Alimentação"), carteiraId copiável (minúsculas), extrato paginado (mais recente primeiro, "Carregar mais", pull-to-refresh que reseta a lista, dedupe por `id`).
-- **Estabelecimento**: compra (carteiraId colado + valor), histórico DA SESSÃO com "Estornar", campo para estornar por ID. O histórico se perde ao sair.
+- **Estabelecimento**: compra (carteiraId colado + valor), "Histórico de vendas" do servidor (mais recente primeiro, "Carregar mais", recarga da página 0 ao abrir ou puxar, dedupe por `lancamentoId`, sem carteira), compras DA SESSÃO com "Estornar" e campo para estornar por ID. A lista da sessão se perde ao sair.
 - **RH**: crédito (carteiraId colado + valor).
 - "Sair" em todas. QR/scanner fora de escopo.
 
@@ -41,7 +41,7 @@ Limite: se o resultado for incerto e o usuário alterar o valor e depois voltar 
 Rótulos em campos e botões, Dynamic Type nativo. Sem auditoria completa de VoiceOver (limite declarado).
 
 ## Estorno
-Ação financeira irreversível: botão "Estornar" (histórico e por ID) pede confirmação em alerta.
+Ação financeira irreversível: botão "Estornar" (histórico, sessão e por ID) pede confirmação em alerta. Há um só estorno em andamento por vez em todo o caixa, enviado no máximo uma vez por toque. Rede, 5xx e resposta ilegível: "Não foi possível confirmar o estorno. Atualize o histórico de vendas antes de tentar de novo."
 
 ## Configuração
 `API_BASE_URL` via `APIConfiguration` (https obrigatório fora de Debug). Configuração inválida mostra tela de erro; nunca cai em localhost.
@@ -57,6 +57,6 @@ Ação financeira irreversível: botão "Estornar" (histórico e por ID) pede co
 - Extrato e saldo usam geração: a resposta (ou erro) de uma chamada antiga, superada por um refresh/nova carga, é descartada. O estorno não tem noção de refresh. Respostas 401 de uma sessão anterior são ignoradas (guarda por userId + token).
 
 ## Identificadores de acessibilidade (XCUITest)
-`login.{username,password,submit,error}`; `collaborator.{wallet.<CATEGORIA>,copy.<CATEGORIA>,loadMore}` (categoria como o backend envia, ex. `REFEICAO`); `merchant.{walletId,walletHelp,amount,amountHelp,submit,receipt,history.reverse.<id>,manual.id,manual.submit}`; `hr.{walletId,walletHelp,amount,amountHelp,submit,receipt}`; `root.logout`. Banners de erro com id único por tela: `login.error`, `hr.error`, `merchant.purchaseError`, `merchant.reversalError`, `collaborator.balancesError`, `collaborator.statementError`, `collaborator.loadMoreError`. Também: `collaborator.balance.<CATEGORIA>`, `collaborator.walletId.<CATEGORIA>`, `collaborator.statement.<id>`, `merchant.history.reversed.<id>` (linha "Estornada"). O botão do estorno por ID se chama "Estornar por ID" (distinto do "Estornar" do alerta). Ao submeter (Entrar/Cobrar/Creditar/Estornar por ID) o teclado é fechado.
+`login.{username,password,submit,error}`; `collaborator.{wallet.<CATEGORIA>,copy.<CATEGORIA>,loadMore}` (categoria como o backend envia, ex. `REFEICAO`); `merchant.{walletId,walletHelp,amount,amountHelp,submit,receipt,history.reverse.<id>,manual.id,manual.submit,sales}`; `sales.{reverse.<id>,reversed.<id>,loadMore,loading,empty,error,loadMoreError,reversalError}`; `hr.{walletId,walletHelp,amount,amountHelp,submit,receipt}`; `root.logout`. Banners de erro com id único por tela: `login.error`, `hr.error`, `merchant.purchaseError`, `merchant.reversalError`, `collaborator.balancesError`, `collaborator.statementError`, `collaborator.loadMoreError`. Também: `collaborator.balance.<CATEGORIA>`, `collaborator.walletId.<CATEGORIA>`, `collaborator.statement.<id>`, `merchant.history.reversed.<id>` (linha "Estornada"). O botão do estorno por ID se chama "Estornar por ID" (distinto do "Estornar" do alerta). Ao submeter (Entrar/Cobrar/Creditar/Estornar por ID) o teclado é fechado.
 - Reinstalar o app apaga o UserDefaults (inclusive a marca `purgePending`), mas o Keychain sobrevive: o token (sem a marca) volta a ser restaurado até expirar (TTL de 1 h).
 - O iOS pode oferecer "Salvar senha?" no login (campos `.username`/`.password`, comportamento padrão do sistema, mantido por decisão do CTO).

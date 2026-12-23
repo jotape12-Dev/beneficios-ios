@@ -104,7 +104,7 @@ public final class SessionManager: @unchecked Sendable {
         return (gen, token)
     }
 
-    /// Para operações que consomem uma tentativa mesmo quando retornam 401.
+    /// Para operações enviadas no máximo uma vez: as que consomem tentativa mesmo com 401 e o estorno.
     func performOnce<T: Sendable>(_ operation: @Sendable () async throws -> T) async throws -> T {
         _ = try await prepareRequest()
         return try await operation()

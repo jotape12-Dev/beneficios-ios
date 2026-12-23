@@ -39,6 +39,8 @@ final class MerchantViewModel {
     var lastPendingPurchase: PendingPurchase? { pendingItems.first?.purchase }
     private var generation = 0
 
+    /// Histórico do servidor (nil se a API não o oferece).
+    private(set) var sales: SalesHistoryViewModel?
     private(set) var sessionHistory: [SessionPurchaseItem] = []
 
     var manualReversalIdInput: String = ""
@@ -55,6 +57,18 @@ final class MerchantViewModel {
         self.api = api
         self.purchaseAttempt = purchaseAttempt
         self.onSessionExpired = onSessionExpired
+        sales = (api as? any SalesAPI).map {
+            SalesHistoryViewModel(api: $0) { [weak self] in self?.handleExpired() }
+        }
+    }
+
+    var isReversing: Bool { reversingPurchaseId != nil || isReversingManual }
+
+    /// A mensagem de um estorno anterior não deve aparecer ao abrir o histórico.
+    func clearReversalFeedback() {
+        guard !isReversing else { return }
+        reversalError = nil
+        lastReversalReceipt = nil
     }
 
     var parsedWalletId: UUID? {
@@ -95,6 +109,7 @@ final class MerchantViewModel {
     func resetPurchaseAttempt() {
         generation += 1
         pendingItems.removeAll()
+        sales?.reset()
         purchaseAttempt.reset()
         canRetrySameKey = false
     }
@@ -205,7 +220,8 @@ final class MerchantViewModel {
     }
 
     func reverseFromHistory(purchaseId: Int64) async {
-        guard reversingPurchaseId == nil, !isReversingManual else { return }
+        // Um segundo toque que chegue depois do primeiro estorno também não envia nada.
+        guard !isReversing, !isReversed(purchaseId) else { return }
 
         reversalError = nil
         lastReversalReceipt = nil
@@ -216,7 +232,7 @@ final class MerchantViewModel {
     }
 
     func reverseManualId() async {
-        guard reversingPurchaseId == nil, !isReversingManual else { return }
+        guard !isReversing else { return }
         reversalError = nil
         lastReversalReceipt = nil
 
@@ -234,19 +250,25 @@ final class MerchantViewModel {
         }
     }
 
+    private func isReversed(_ id: Int64) -> Bool {
+        sales?.isReversed(id) == true || sessionHistory.contains { $0.lancamentoId == id && $0.estornada }
+    }
+
+    private func markReversed(_ id: Int64, at date: Date?) {
+        sales?.markReversed(id, at: date)
+        if let index = sessionHistory.firstIndex(where: { $0.lancamentoId == id }) {
+            sessionHistory[index].estornada = true
+        }
+    }
+
     private func executeReversal(purchaseId: Int64) async {
         do {
             let receipt = try await api.reverse(compraId: purchaseId)
             lastReversalReceipt = receipt
-            if let index = sessionHistory.firstIndex(where: { $0.lancamentoId == receipt.compraId }) {
-                sessionHistory[index].estornada = true
-            }
+            markReversed(receipt.compraId, at: receipt.criadoEm)
         } catch {
             if ErrorMessageMapper.isSessionExpired(error) { handleExpired(); return }
-            if case APIError.conflict = error,
-               let index = sessionHistory.firstIndex(where: { $0.lancamentoId == purchaseId }) {
-                sessionHistory[index].estornada = true
-            }
+            if case APIError.conflict = error { markReversed(purchaseId, at: nil) }
             reversalError = ErrorMessageMapper.message(for: error, context: .reversal)
         }
     }
