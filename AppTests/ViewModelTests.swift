@@ -283,6 +283,22 @@ final class HRViewModelTests: XCTestCase {
         await vm.submitCredit()
         XCTAssertTrue(vm.errorMessage?.contains("não encontrado") == true)
     }
+
+    func test422CreditShowsBackendDetailAndKeepsAmount() async {
+        let api = MockBeneficiosAPI()
+        let detail = "Cada crédito pode ser de no máximo R$ 10.000,00"
+        api.enqueueCredit(.failure(APIError.unprocessable(detail)))
+        api.enqueueCredit(.failure(APIError.unprocessable(" ")))
+        let vm = HRViewModel(api: api, onSessionExpired: { XCTFail() })
+        vm.walletIdInput = Fx.walletA.uuidString; vm.amountInput = "10.000,01"
+        await vm.submitCredit()
+        XCTAssertEqual(vm.errorMessage, detail)
+        XCTAssertEqual(vm.amountInput, "10.000,01")
+        XCTAssertNil(vm.lastReceipt)
+        XCTAssertEqual(api.recordedCredits.count, 1, "A recusa não pode reenviar sozinha")
+        await vm.submitCredit()
+        XCTAssertEqual(vm.errorMessage, "Operação não permitida para os dados informados.")
+    }
 }
 
 @MainActor

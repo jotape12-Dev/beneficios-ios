@@ -28,6 +28,7 @@ Limite: se o resultado for incerto e o usuário alterar o valor e depois voltar 
 | 404 (estorno) | Compra não encontrada. Verifique o ID informado. |
 | 409 (estorno) | Esta compra já foi estornada. |
 | 422 compra (A17) | Compra não permitida: saldo insuficiente ou categoria incompatível. |
+| 422 crédito | `detail` do backend, que diz qual limite foi ultrapassado; vazio: Operação não permitida para os dados informados. |
 | 422 estorno | `detail` do backend ("Somente lançamentos de compra podem ser estornados") |
 | 409 (compra) | Conflito na requisição: esta tentativa já foi usada com outros dados. Inicie uma nova compra. |
 | valor inválido/ambíguo | Use vírgula para centavos: 1.000,00 ou 1000 (ex.: "1.000" e "10.500" são ambíguos) |
@@ -38,7 +39,7 @@ Limite: se o resultado for incerto e o usuário alterar o valor e depois voltar 
 | 5xx/decoding | Erro temporário no servidor… / Resposta inesperada do servidor… |
 
 ## Acessibilidade
-Rótulos em campos e botões, Dynamic Type nativo. Nos tamanhos de acessibilidade, linhas com valor ou botão ao lado do texto ficam empilhadas (`AdaptiveRow`). Valores em dinheiro usam `MoneyText`: uma linha só, que reduz a letra em vez de quebrar ou cortar, até o maior valor da API (`Int64.max` centavos, R$ 92.233.720.368.547.758,07). Dois textos corridos não podem reduzir a letra e ainda partem valores longos: o alerta de estorno e a frase do diagnóstico, que vem do servidor. No iPhone SE, com o maior texto, R$ 123.456,78 cabe inteiro e R$ 1.234.567,89 se parte. A partir de xxxLarge, o título das telas usa o formato compacto, que não corta. No RH e no caixa, o identificador completo da carteira aparece abaixo do campo.
+Rótulos em campos e botões, Dynamic Type nativo. Nos tamanhos de acessibilidade, linhas com valor ou botão ao lado do texto ficam empilhadas (`AdaptiveRow`). Valores em dinheiro usam `MoneyText`: uma linha só, que reduz a letra em vez de quebrar ou cortar, até o limite do tipo numérico (`Int64.max` centavos, R$ 92.233.720.368.547.758,07). Por padrão, a API aceita créditos de até R$ 10.000,00 e que não deixem o saldo acima de R$ 100.000,00; um estorno pode passar desse saldo. Dois textos corridos não podem reduzir a letra e ainda partem valores longos: o alerta de estorno e a frase do diagnóstico, que vem do servidor. No iPhone SE, com o maior texto, R$ 123.456,78 cabe inteiro e R$ 1.234.567,89 se parte. A partir de xxxLarge, o título das telas usa o formato compacto, que não corta. No RH e no caixa, o identificador completo da carteira aparece abaixo do campo.
 
 Sem auditoria completa de VoiceOver nem teste em aparelho real (limite declarado). O iOS ainda corta, com letra grande, o texto dentro de campos de uma linha e o texto de exemplo da pergunta opcional.
 

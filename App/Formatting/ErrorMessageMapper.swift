@@ -6,6 +6,7 @@ enum ErrorContext {
     case general
     case purchase
     case reversal
+    case credit
 }
 
 enum ErrorMessageMapper {
@@ -38,6 +39,10 @@ enum ErrorMessageMapper {
                 // Estorno: usa o detail do backend (sanitizado) — "lançamento não é compra".
                 let clean = detail.trimmingCharacters(in: .whitespacesAndNewlines)
                 return clean.isEmpty ? "Este lançamento não é uma compra e não pode ser estornado." : clean
+            case .credit:
+                // Crédito: o detail diz qual limite foi ultrapassado.
+                let clean = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+                return clean.isEmpty ? "Operação não permitida para os dados informados." : clean
             case .purchase:
                 // A17: saldo insuficiente e categoria incompatível têm o mesmo detail; mensagem única.
                 return purchaseRefused
