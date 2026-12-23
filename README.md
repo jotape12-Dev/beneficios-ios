@@ -71,12 +71,14 @@ Decisões relevantes:
 
 ## Como rodar o app
 
-1. Suba o backend local da API em `http://localhost:8080` (perfil `local`, seed fictício). O repositório da API traz um `docker-compose`; se o plugin `docker compose` não existir no seu Docker/Colima, use a alternativa com a imagem `docker:cli` (veja o README da API).
+1. Escolha **um** caminho para o backend local.
+   - **Com o assistente**, execute `make demo-ios` na raiz do [Benefits Intelligence](https://github.com/jotape12-Dev/benefits-intelligence#usar-o-ios-o-java-e-o-bi-juntos). Aguarde `Demo conferida`. O comando sobe o Java em `localhost:8080` e o BI em `localhost:18000`, como espera o app Debug. Use o mesmo Java para o login e o diagnóstico. Uma segunda instância pode rejeitar a sessão do app. Se você trocou de servidor, saia da conta e entre novamente.
+   - **Só Java**, para testar saldo, extrato, compra e estorno sem diagnóstico ou alternativas, siga o [guia da API](https://github.com/jotape12-Dev/beneficios-api) e suba o perfil `local` em `localhost:8080` com o seed fictício.
 2. `brew install xcodegen` (CI usa 2.49.1) e `xcodegen generate`.
 3. Abra `BeneficiosApp.xcodeproj`, escolha um simulador iPhone e rode. Debug aponta para `http://localhost:8080` (`Config/Debug.xcconfig`; se o simulador não alcançar `localhost`, troque por `127.0.0.1`).
 4. Usuários fictícios do seed local (senha `password`, **só perfil local**): `rh.demo@example.invalid` (RH), `colaborador.demo@example.invalid` (Colaborador), `estabelecimento.demo@example.invalid` (Estabelecimento, REFEICAO). O app não embute senha.
 
-O `carteiraId` não é pesquisável: o colaborador o vê na própria tela e o estabelecimento/RH o **colam** (UUID validado). Sem QR.
+Em **Minha carteira**, o colaborador pode copiar o identificador da carteira. No caixa, toque em **Colar** ao lado do campo de carteira, confira o identificador e informe o valor. O app só recebe o texto após o toque e valida o UUID antes de liberar a cobrança. O RH também pode colar pelo menu do campo de texto.
 
 ## Demonstração pública da API
 
@@ -107,7 +109,9 @@ xcodebuild test -project BeneficiosApp.xcodeproj -scheme BeneficiosApp \
 
 Use o seed padrão da API em uma base **isolada e descartável**, sem pendências anteriores. O teste credita a carteira de demonstração, cria uma compra, verifica o saldo antes e depois de errar o código, confirma pelo caixa e repete o POST para conferir que o saldo caiu uma única vez. O teste consulta o código como titular e o digita com `typeText`. O `.xcresult` pode conter o texto digitado. Mantenha o resultado local e descarte-o após a verificação. Uma segunda compra fica pendente para as capturas do caixa e da carteira, ambas com o código oculto. Descarte a base ao final.
 
-Com o projeto gerado e a API na porta local escolhida, execute o exemplo ajustando a porta e o simulador. Sem a variável de ambiente local o teste é pulado.
+O segundo teste copia o identificador da carteira de refeição como colaborador, entra como estabelecimento e verifica se o toque em **Colar** preenche o campo com o mesmo identificador. Ele substitui o conteúdo da área de transferência do simulador.
+
+Com o projeto gerado e a API na porta local escolhida, execute o exemplo ajustando a porta e o simulador. Sem a variável de ambiente local os dois testes são pulados.
 
 ```bash
 TEST_RUNNER_CONFIRMATION_LOCAL_URL=http://127.0.0.1:19761 \

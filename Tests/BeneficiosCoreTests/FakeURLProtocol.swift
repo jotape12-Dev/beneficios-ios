@@ -32,7 +32,15 @@ final class FakeURLProtocol: URLProtocol, @unchecked Sendable {
         if req.httpBody == nil, let stream = req.httpBodyStream {
             stream.open(); defer { stream.close() }
             var data = Data(); var buf = [UInt8](repeating: 0, count: 4096)
-            while stream.hasBytesAvailable { let n = stream.read(&buf, maxLength: buf.count); if n <= 0 { break }; data.append(buf, count: n) }
+            while true {
+                let count = stream.read(&buf, maxLength: buf.count)
+                if count == 0 { break }
+                if count < 0 {
+                    client?.urlProtocol(self, didFailWithError: stream.streamError ?? URLError(.cannotDecodeRawData))
+                    return
+                }
+                data.append(buf, count: count)
+            }
             req.httpBody = data
         }
         let reply: Reply? = Self.lock.withLock {

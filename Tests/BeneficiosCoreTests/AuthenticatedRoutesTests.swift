@@ -99,6 +99,29 @@ final class AuthenticatedRoutesTests: XCTestCase {
         XCTAssertNil(store.load())
     }
 
+    // A ordem das chaves e espaços não fazem parte do contrato. Preserve tipos e todos os campos.
+    private func sameJSONBody(_ first: Data?, _ retry: Data?) -> Bool {
+        func normalized(_ data: Data) throws -> Data {
+            let object = try JSONSerialization.jsonObject(with: data)
+            return try JSONSerialization.data(withJSONObject: object, options: .sortedKeys)
+        }
+        guard let first, let retry else { return false }
+        do { return try normalized(first) == normalized(retry) }
+        catch { return false }
+    }
+
+    func testReplayBodyComparisonPreservesContentAndTypes() {
+        let original = Data(#"{"id":"a","valor":1}"#.utf8)
+        XCTAssertTrue(sameJSONBody(original, Data(#"{ "valor": 1, "id": "a" }"#.utf8)))
+        for changed in [#"{"id":"b","valor":1}"#, #"{"id":"a","valor":2}"#,
+                        #"{"id":"a","valor":"1"}"#, #"{"id":"a","valor":true}"#,
+                        #"{"id":"a"}"#, #"{"id":"a","valor":1,"extra":null}"#] {
+            XCTAssertFalse(sameJSONBody(original, Data(changed.utf8)))
+        }
+        XCTAssertFalse(sameJSONBody(nil, nil))
+        XCTAssertFalse(sameJSONBody(Data(), Data()))
+    }
+
     /// Falhas de UMA rota (vazio = a rota se comporta como esperado). Nunca lança: o laço sempre chega ao fim.
     func check(_ route: Route) async -> [String] {
         var problems: [String] = []
@@ -136,7 +159,11 @@ final class AuthenticatedRoutesTests: XCTestCase {
         expect(retry.value(forHTTPHeaderField: "Authorization") == "Bearer \(newJWT)", "repetição sem o token novo")
         expect(retry.httpMethod == first.httpMethod, "método mudou na repetição")
         expect(retry.url == first.url, "URL mudou na repetição")
-        expect(retry.httpBody == first.httpBody, "corpo mudou na repetição")
+        if route.name == "purchase" || route.name == "credit" {
+            expect(sameJSONBody(first.httpBody, retry.httpBody), "corpo ausente, inválido ou diferente na repetição")
+        } else {
+            expect(first.httpBody == nil && retry.httpBody == nil, "corpo inesperado")
+        }
         expect(first.value(forHTTPHeaderField: "Idempotency-Key") == route.idempotencyKey,
                "Idempotency-Key da 1ª requisição: \(first.value(forHTTPHeaderField: "Idempotency-Key") ?? "ausente")")
         expect(retry.value(forHTTPHeaderField: "Idempotency-Key") == route.idempotencyKey,
