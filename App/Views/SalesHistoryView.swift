@@ -39,7 +39,11 @@ struct SalesHistoryView: View {
             }
         }
         .navigationTitle("Histórico de vendas")
-        .refreshable { await model.loadFirst() }
+        .refreshable {
+            await model.loadFirst()
+            // A lista recarregada responde ao aviso de estorno não confirmado.
+            if model.errorMessage == nil { merchant.clearReversalFeedback() }
+        }
         // Reabrir a tela recarrega da página 0, para incluir vendas feitas no caixa.
         .task {
             merchant.clearReversalFeedback()

@@ -240,6 +240,10 @@ final class MerchantViewModel {
             reversalError = "Informe um ID numérico válido de compra."
             return
         }
+        guard !isReversed(purchaseId) else {
+            reversalError = ErrorMessageMapper.message(for: APIError.conflict(""), context: .reversal)
+            return
+        }
 
         isReversingManual = true
         defer { isReversingManual = false }

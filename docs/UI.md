@@ -41,7 +41,7 @@ Limite: se o resultado for incerto e o usuário alterar o valor e depois voltar 
 Rótulos em campos e botões, Dynamic Type nativo. Sem auditoria completa de VoiceOver (limite declarado).
 
 ## Estorno
-Ação financeira irreversível: botão "Estornar" (histórico, sessão e por ID) pede confirmação em alerta. Há um só estorno em andamento por vez em todo o caixa, enviado no máximo uma vez por toque. Rede, 5xx e resposta ilegível: "Não foi possível confirmar o estorno. Atualize o histórico de vendas antes de tentar de novo."
+Ação financeira irreversível: botão "Estornar" (histórico, sessão e por ID) pede confirmação em alerta. Há um só estorno em andamento por vez em todo o caixa, enviado no máximo uma vez por toque. Após um 401, o app renova a sessão e pede um novo toque. Rede, 5xx e resposta ilegível: "Não foi possível confirmar o estorno. Atualize o histórico de vendas antes de tentar de novo."
 
 ## Configuração
 `API_BASE_URL` via `APIConfiguration` (https obrigatório fora de Debug). Configuração inválida mostra tela de erro; nunca cai em localhost.

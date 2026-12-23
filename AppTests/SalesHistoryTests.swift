@@ -64,7 +64,9 @@ final class SalesHistoryTests: XCTestCase {
         let old = Task { await sales.loadMore() }
         await gate.waitUntilHeld()
         api.setSalesGate(nil)
+        XCTAssertTrue(sales.isLoadingMore)
         await sales.loadFirst()
+        XCTAssertFalse(sales.isLoadingMore, "a página antiga ainda em voo não pode prender o botão")
         await gate.open(); await old.value
         XCTAssertEqual(sales.items.map(\.id), [3])
         XCTAssertFalse(sales.isLoadingMore)
@@ -111,6 +113,10 @@ final class SalesHistoryTests: XCTestCase {
         XCTAssertEqual(sales.items[0].estornadaEm, Fx.now)
         XCTAssertTrue(merchant.sessionHistory[0].estornada)
         XCTAssertNil(merchant.reversalError)
+        merchant.manualReversalIdInput = "5"
+        await merchant.reverseManualId()
+        XCTAssertEqual(api.recordedReversals, [5])
+        XCTAssertEqual(merchant.reversalError, "Esta compra já foi estornada.")
     }
 
     func testOnlyOneReversalInFlightAcrossTheWholeScreen() async throws {
@@ -181,6 +187,19 @@ final class SalesHistoryTests: XCTestCase {
         XCTAssertEqual(expired, 1)
         XCTAssertTrue(sales.items.isEmpty)
         XCTAssertFalse(sales.hasLoaded)
+    }
+
+    func testRenewedSessionAsksForANewTapWithoutLoggingOut() async throws {
+        let api = MockBeneficiosAPI()
+        api.enqueueSales(.success(page([5])))
+        api.enqueueReverse(.failure(APIError.reversalUnauthorized))
+        let (merchant, sales) = try make(api)
+        await sales.loadFirst()
+        await merchant.reverseFromHistory(purchaseId: 5)
+        XCTAssertEqual(api.recordedReversals, [5])
+        XCTAssertFalse(sales.items[0].estornada)
+        XCTAssertEqual(merchant.reversalError,
+                       "O estorno não foi feito porque a sessão precisou ser renovada. Toque em Estornar de novo.")
     }
 
     func testOpeningHistoryClearsOldReversalMessage() async throws {

@@ -104,10 +104,23 @@ public final class SessionManager: @unchecked Sendable {
         return (gen, token)
     }
 
-    /// Para operações enviadas no máximo uma vez: as que consomem tentativa mesmo com 401 e o estorno.
+    /// Para operações enviadas no máximo uma vez: as que consomem tentativa mesmo com 401.
     func performOnce<T: Sendable>(_ operation: @Sendable () async throws -> T) async throws -> T {
         _ = try await prepareRequest()
         return try await operation()
+    }
+
+    /// Envia no máximo uma vez. Em `sessionExpired`, renova a sessão, não repete e lança `notSent`:
+    /// quem decide enviar de novo é o usuário. Renovação rejeitada encerra a sessão.
+    func performOnce<T: Sendable>(renewingWith notSent: APIError, _ operation: @Sendable () async throws -> T) async throws -> T {
+        let (gen, used) = try await prepareRequest()
+        do {
+            return try await operation()
+        } catch APIError.sessionExpired {
+            guard currentGeneration == gen else { throw APIError.sessionExpired }
+            _ = try await refresh(replacing: used)
+            throw notSent
+        }
     }
 
     /// Executa `operation` com sessão válida; em `sessionExpired`, renova uma vez e repete uma vez.

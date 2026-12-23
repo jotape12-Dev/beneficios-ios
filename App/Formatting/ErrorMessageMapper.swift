@@ -56,6 +56,8 @@ enum ErrorMessageMapper {
             return "Código de confirmação incorreto. Confira com o colaborador e tente novamente."
         case .confirmationUnauthorized:
             return "Confirmação recusada. A tentativa pode ter sido contada. Confira o código antes de tentar novamente."
+        case .reversalUnauthorized:
+            return "O estorno não foi feito porque a sessão precisou ser renovada. Toque em Estornar de novo."
         case .confirmationExpired:
             return "A confirmação expirou ou já foi usada. \(ErrorMessageMapper.checkStatement)"
         case .confirmationExhausted:

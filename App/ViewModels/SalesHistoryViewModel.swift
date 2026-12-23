@@ -36,6 +36,7 @@ final class SalesHistoryViewModel {
         generation += 1
         let current = generation
         isLoading = true
+        isLoadingMore = false // a página em voo será descartada
         errorMessage = nil
         loadMoreError = nil
         defer { if current == generation { isLoading = false } }
@@ -61,7 +62,7 @@ final class SalesHistoryViewModel {
         let current = generation
         isLoadingMore = true
         loadMoreError = nil
-        defer { isLoadingMore = false }
+        defer { if current == generation { isLoadingMore = false } }
         do {
             let page = try await api.sales(page: nextPage, size: pageSize)
             guard current == generation else { return }
@@ -102,6 +103,6 @@ final class SalesHistoryViewModel {
     func reset() {
         generation += 1
         items = []; reversed = [:]; nextPage = 0; totalPages = 0
-        isLoading = false; hasLoaded = false; errorMessage = nil; loadMoreError = nil
+        isLoading = false; isLoadingMore = false; hasLoaded = false; errorMessage = nil; loadMoreError = nil
     }
 }

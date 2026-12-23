@@ -155,9 +155,11 @@ final class AuthenticatedRoutesTests: XCTestCase {
                 try await route.call(api)
                 problems.append("401 aceito como estorno")
             } catch {
-                expect(error as? APIError == .sessionExpired, "401 do estorno deve chegar à tela")
+                expect(error as? APIError == .reversalUnauthorized, "401 do estorno deve pedir novo toque")
             }
-            expect(FakeURLProtocol.requests.map { $0.url?.path } == ["/compras/7/estorno"], "estorno reenviado após 401")
+            expect(FakeURLProtocol.requests.map { $0.url?.path } == ["/compras/7/estorno", "/auth/refresh"],
+                   "após 401 o estorno deve renovar a sessão, sem reenviar")
+            expect(store.load()?.refreshToken == "rt-2", "sessão não renovada")
             return problems
         }
         do { try await route.call(api) } catch { problems.append("chamada lançou \(error)") }
@@ -212,6 +214,14 @@ final class AuthenticatedRoutesTests: XCTestCase {
         _ = try await api.reverse(compraId: 7)
         XCTAssertEqual(FakeURLProtocol.requests.map { $0.url?.path }, ["/auth/refresh", "/compras/7/estorno"])
         XCTAssertEqual(FakeURLProtocol.requests.last?.value(forHTTPHeaderField: "Authorization"), "Bearer " + token)
+    }
+
+    func testReversal401WithRejectedRefreshEndsSession() async throws {
+        FakeURLProtocol.reset([try fx("auth_401_token_expirado"), try fx("refresh_401_reuso")])
+        let (api, store) = makeAPI()
+        do { _ = try await api.reverse(compraId: 7); XCTFail() } catch { XCTAssertEqual(error as? APIError, .sessionExpired) }
+        XCTAssertEqual(FakeURLProtocol.requests.count, 2)
+        XCTAssertNil(store.load())
     }
 
     /// A compra repetida após 401 sai com a MESMA Idempotency-Key (o servidor deduplica se já processou).
