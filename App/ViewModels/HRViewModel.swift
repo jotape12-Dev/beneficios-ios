@@ -71,7 +71,7 @@ final class HRViewModel {
             amountInput = ""
         } catch {
             if ErrorMessageMapper.isSessionExpired(error) { onSessionExpired(); return }
-            errorMessage = ErrorMessageMapper.message(for: error)
+            errorMessage = ErrorMessageMapper.message(for: error, context: .credit)
         }
     }
 }

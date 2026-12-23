@@ -28,6 +28,7 @@ Limite: se o resultado for incerto e o usuário alterar o valor e depois voltar 
 | 404 (estorno) | Compra não encontrada. Verifique o ID informado. |
 | 409 (estorno) | Esta compra já foi estornada. |
 | 422 compra (A17) | Compra não permitida: saldo insuficiente ou categoria incompatível. |
+| 422 crédito | `detail` do backend, que diz qual limite foi ultrapassado; vazio: Operação não permitida para os dados informados. |
 | 422 estorno | `detail` do backend ("Somente lançamentos de compra podem ser estornados") |
 | 409 (compra) | Conflito na requisição: esta tentativa já foi usada com outros dados. Inicie uma nova compra. |
 | valor inválido/ambíguo | Use vírgula para centavos: 1.000,00 ou 1000 (ex.: "1.000" e "10.500" são ambíguos) |
