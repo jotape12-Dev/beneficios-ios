@@ -2,7 +2,7 @@ import XCTest
 @testable import BeneficiosCore
 
 /// Política de sessão em TODAS as rotas autenticadas (composição real, URLSession falsa, respostas gravadas).
-/// Protege contra uma rota nova ou alterada que deixe de passar por `SessionManager.perform`.
+/// Verifica a renovação e quais operações podem ser repetidas.
 final class AuthenticatedRoutesTests: XCTestCase {
     let base = URL(string: "http://localhost:8080")!
     let t0 = Date()
@@ -19,9 +19,9 @@ final class AuthenticatedRoutesTests: XCTestCase {
         return .http(status: 200, contentType: "application/json", body: try JSONSerialization.data(withJSONObject: body))
     }
 
-    func makeAPI() -> (AuthenticatedBeneficiosAPI, InMemorySessionStore) {
+    func makeAPI(expiresIn: TimeInterval = 600) -> (AuthenticatedBeneficiosAPI, InMemorySessionStore) {
         let store = InMemorySessionStore(initialSession: Session(
-            accessToken: "old", expiresAt: t0.addingTimeInterval(600), perfil: .colaborador, userId: TestSupport.uid,
+            accessToken: "old", expiresAt: t0.addingTimeInterval(expiresIn), perfil: .colaborador, userId: TestSupport.uid,
             refreshToken: "rt-1", refreshExpiresAt: t0.addingTimeInterval(86_400)))
         let (api, _) = AuthenticatedBeneficiosAPI.live(baseURL: base, store: store, session: FakeURLProtocol.makeSession())
         return (api, store)
@@ -48,6 +48,57 @@ final class AuthenticatedRoutesTests: XCTestCase {
         ]
     }
 
+    private var syntheticCode: String {
+        String((0..<6).map { _ in Character(String(Int.random(in: 0...9))) })
+    }
+
+    func testChangedConfirmationDetailNeverReplaysOrEndsSession() async throws {
+        let denied = FakeURLProtocol.Reply.http(status: 401, contentType: "application/problem+json",
+                                               body: Data(#"{"status":401,"detail":"Código inválido."}"#.utf8))
+        FakeURLProtocol.reset([denied, try refreshReply(access: TestSupport.validJWT()), denied])
+        let (api, store) = makeAPI()
+        let id = UUID()
+        do {
+            _ = try await api.confirmPurchase(pendingId: id, code: syntheticCode)
+            XCTFail("Confirmação rejeitada não pode gerar recibo")
+        } catch {
+            XCTAssertEqual(error as? APIError, .confirmationUnauthorized)
+        }
+        let paths = FakeURLProtocol.requests.compactMap { $0.url?.path }
+        XCTAssertEqual(paths.filter { $0.hasSuffix("/confirmar") }.count, 1)
+        XCTAssertEqual(paths.filter { $0 == "/auth/refresh" }.count, 0)
+        XCTAssertEqual(paths, ["/compras/\(id.uuidString.lowercased())/confirmar"])
+        XCTAssertNotNil(api.sessions.currentSession)
+        XCTAssertNotNil(store.load())
+    }
+
+    func testConfirmationRenewsBeforeSendingOnlyOnce() async throws {
+        let id = UUID()
+        let token = TestSupport.validJWT()
+        FakeURLProtocol.reset([try refreshReply(access: token), try fx("confirmar_201")])
+        let (api, store) = makeAPI(expiresIn: -1)
+        _ = try await api.confirmPurchase(pendingId: id, code: syntheticCode)
+        let requests = FakeURLProtocol.requests
+        XCTAssertEqual(requests.map { $0.url?.path }, ["/auth/refresh", "/compras/\(id.uuidString.lowercased())/confirmar"])
+        XCTAssertTrue(requests.last?.value(forHTTPHeaderField: "Authorization") == "Bearer " + token)
+        XCTAssertNil(requests.last?.value(forHTTPHeaderField: "Idempotency-Key"))
+        XCTAssertTrue(store.load()?.accessToken == token)
+    }
+
+    func testRejectedPreflightRefreshNeverSendsCode() async throws {
+        FakeURLProtocol.reset([try fx("refresh_401_reuso")])
+        let (api, store) = makeAPI(expiresIn: -1)
+        do {
+            _ = try await api.confirmPurchase(pendingId: UUID(), code: syntheticCode)
+            XCTFail()
+        } catch {
+            XCTAssertEqual(error as? APIError, .sessionExpired)
+        }
+        XCTAssertEqual(FakeURLProtocol.requests.map { $0.url?.path }, ["/auth/refresh"])
+        XCTAssertNil(api.sessions.currentSession)
+        XCTAssertNil(store.load())
+    }
+
     /// Falhas de UMA rota (vazio = a rota se comporta como esperado). Nunca lança: o laço sempre chega ao fim.
     func check(_ route: Route) async -> [String] {
         var problems: [String] = []
@@ -59,6 +110,22 @@ final class AuthenticatedRoutesTests: XCTestCase {
             return ["fixture: \(error)"]
         }
         let (api, store) = makeAPI()
+        if route.name == "confirmPurchase" {
+            do {
+                try await route.call(api)
+                problems.append("401 aceito como confirmação")
+            } catch {
+                expect(error as? APIError == .confirmationUnauthorized, "401 do POST deve manter a pendência")
+            }
+            let requests = FakeURLProtocol.requests
+            expect(requests.count == 1, "esperava apenas o POST, houve \(requests.count) requisições")
+            expect(requests.first?.httpMethod == "POST", "método incorreto")
+            expect(requests.first?.url?.path.hasSuffix("/confirmar") == true, "rota incorreta")
+            expect(requests.first?.value(forHTTPHeaderField: "Authorization") == "Bearer old", "token ausente")
+            expect(requests.first?.value(forHTTPHeaderField: "Idempotency-Key") == nil, "chave inesperada")
+            expect(store.load()?.refreshToken == "rt-1", "sessão alterada após 401")
+            return problems
+        }
         do { try await route.call(api) } catch { problems.append("chamada lançou \(error)") }
         let reqs = FakeURLProtocol.requests
         guard reqs.count == 3 else { return problems + ["esperava 3 requisições, houve \(reqs.count)"] }
@@ -78,10 +145,10 @@ final class AuthenticatedRoutesTests: XCTestCase {
         return problems
     }
 
-    /// 401 de sessão => uma renovação => a MESMA requisição (método, rota, corpo, cabeçalhos) com o token novo.
+    /// 401 na confirmação termina o envio. As demais rotas renovam e repetem a mesma requisição.
     /// Só a compra leva Idempotency-Key, com o valor recebido; nas outras 8 o cabeçalho tem de estar ausente.
     /// Todas as rotas são verificadas; a falha lista cada rota que falhou e por quê.
-    func testEveryAuthenticatedRouteRefreshesOnceAndReplaysSameRequest() async {
+    func testEveryAuthenticatedRouteFollowsItsReplayPolicy() async {
         var failures: [String] = []
         for route in routes {
             for problem in await check(route) { failures.append("\(route.name): \(problem)") }

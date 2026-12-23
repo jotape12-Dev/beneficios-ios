@@ -65,11 +65,13 @@ enum AttemptText {
 }
 
 enum DiagnosisText {
+    static let confirmationInstructions = "Abra Minha carteira → Confirmações. Confira o valor e a referência e informe o código apenas ao estabelecimento."
+
     static func nextStep(_ a: DiagnosisAction) -> String? {
         switch a {
         case .viewWallet: return "Confira o saldo das suas carteiras."
         case .viewEligibleCategory: return "Use a carteira da categoria aceita pelo estabelecimento."
-        case .openOfficialFlow: return "A confirmação acontece no fluxo oficial com o estabelecimento. O assistente não pede o código."
+        case .openOfficialFlow: return confirmationInstructions + " O assistente não pede o código."
         case .viewReceipt: return "Consulte o comprovante no extrato."
         case .selectAttempt: return "Escolha a tentativa que você quer entender."
         case .reviewSupportDraft: return "Revise o resumo antes de enviá-lo ao atendimento."

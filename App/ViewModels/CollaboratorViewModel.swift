@@ -9,6 +9,16 @@ final class CollaboratorViewModel {
     private let onSessionExpired: () -> Void
     private let pageSize: Int
 
+    func loadConfirmations() async throws -> [PendingConfirmation] {
+        guard let service = api as? any PurchaseConfirmationAPI else { throw APIError.forbidden }
+        do {
+            return try await service.confirmations()
+        } catch {
+            if !Task.isCancelled && ErrorMessageMapper.isSessionExpired(error) { onSessionExpired() }
+            throw error
+        }
+    }
+
     private(set) var balances: [WalletBalance] = []
     var isLoadingBalances: Bool { balanceLoads > 0 }
     private(set) var balancesError: String?

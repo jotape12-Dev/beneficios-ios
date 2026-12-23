@@ -9,6 +9,7 @@ enum ErrorContext {
 }
 
 enum ErrorMessageMapper {
+    static let checkStatement = "Peça ao colaborador que confira o extrato antes de cobrar de novo."
     static let purchaseRefused = "Compra não permitida: saldo insuficiente ou categoria incompatível."
 
     static func message(for error: Error, context: ErrorContext = .general) -> String {
@@ -43,6 +44,8 @@ enum ErrorMessageMapper {
             default:
                 return "Operação não permitida para os dados informados."
             }
+        case .conflict("Há confirmações pendentes demais para esta carteira") where context == .purchase:
+            return "Limite de pendências atingido. Conclua uma compra pendente ou aguarde o fim do prazo."
         case .conflict:
             switch context {
             case .reversal: return "Esta compra já foi estornada."
@@ -51,10 +54,12 @@ enum ErrorMessageMapper {
             }
         case .confirmationCodeInvalid:
             return "Código de confirmação incorreto. Confira com o colaborador e tente novamente."
+        case .confirmationUnauthorized:
+            return "Confirmação recusada. A tentativa pode ter sido contada. Confira o código antes de tentar novamente."
         case .confirmationExpired:
-            return "A confirmação expirou ou já foi usada. Inicie uma nova compra."
+            return "A confirmação expirou ou já foi usada. \(ErrorMessageMapper.checkStatement)"
         case .confirmationExhausted:
-            return "Tentativas de confirmação esgotadas para esta compra. Inicie uma nova compra."
+            return "Tentativas de confirmação esgotadas. Esta compra ainda conta para o limite até o fim do prazo."
         case .lockTimeout:
             return "O sistema está ocupado no momento. Tente novamente."
         case .network:

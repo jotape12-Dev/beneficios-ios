@@ -401,6 +401,114 @@ final class MerchantViewModelTests: XCTestCase {
         XCTAssertEqual(vm.amountInput, "")
     }
 
+    private var syntheticCode: String {
+        "0" + String((0..<5).map { _ in "0123456789".randomElement()! })
+    }
+
+    func testWrongCodeThenApprovalAndRepeatedTap() async {
+        let api = MockBeneficiosAPI()
+        let vm = make(api)
+        let pending = PendingPurchase(compraPendenteId: UUID(), expiraEm: Date().addingTimeInterval(300))
+        api.enqueuePurchaseResult(.success(.pending(pending)))
+        api.enqueueConfirm(.failure(APIError.confirmationCodeInvalid))
+        api.enqueueConfirm(.success(Fx.purchase(42)))
+        await vm.submitPurchase()
+        let id = pending.compraPendenteId
+        await vm.confirm(id: id, code: "curto")
+        XCTAssertTrue(api.recordedConfirmations.isEmpty)
+        await vm.confirm(id: id, code: syntheticCode)
+        XCTAssertTrue(vm.pendingItems.first?.error?.contains("incorreto") == true)
+        XCTAssertNil(vm.lastPurchaseReceipt)
+        XCTAssertTrue(vm.sessionHistory.isEmpty)
+        let input = syntheticCode
+        async let first: Void = vm.confirm(id: id, code: input)
+        async let second: Void = vm.confirm(id: id, code: input)
+        _ = await (first, second)
+        XCTAssertEqual(api.recordedConfirmations, [id, id])
+        XCTAssertEqual(vm.sessionHistory.map(\.id), [42])
+        XCTAssertEqual(vm.lastPurchaseReceipt?.lancamentoId, 42)
+        XCTAssertTrue(vm.pendingItems.isEmpty)
+    }
+
+    func testAmbiguousConfirmationKeepsPendingUntilAnotherTap() async {
+        let api = MockBeneficiosAPI()
+        let vm = make(api) { XCTFail("401 ambíguo não deve encerrar a sessão") }
+        let id = UUID()
+        let pending = PendingPurchase(compraPendenteId: id, expiraEm: Date().addingTimeInterval(300))
+        api.enqueuePurchaseResult(.success(.pending(pending)))
+        api.enqueueConfirm(.failure(APIError.confirmationUnauthorized))
+        api.enqueueConfirm(.success(Fx.purchase(42)))
+        await vm.submitPurchase()
+        await vm.confirm(id: id, code: syntheticCode)
+        XCTAssertEqual(api.recordedConfirmations, [id])
+        XCTAssertEqual(vm.pendingItems.map(\.id), [id])
+        XCTAssertTrue(vm.pendingItems.first?.error?.contains("pode ter sido contada") == true)
+        XCTAssertTrue(vm.sessionHistory.isEmpty)
+        await vm.confirm(id: id, code: syntheticCode)
+        XCTAssertEqual(api.recordedConfirmations, [id, id])
+        XCTAssertEqual(vm.sessionHistory.map(\.id), [42])
+    }
+
+    func testExpiredLocallyDoesNotSendCode() async {
+        let api = MockBeneficiosAPI()
+        let vm = make(api)
+        let pending = PendingPurchase(compraPendenteId: UUID(), expiraEm: .distantPast)
+        api.enqueuePurchaseResult(.success(.pending(pending)))
+        await vm.submitPurchase()
+        await vm.confirm(id: pending.compraPendenteId, code: syntheticCode)
+        XCTAssertTrue(api.recordedConfirmations.isEmpty)
+        XCTAssertTrue(vm.pendingItems.isEmpty)
+        XCTAssertTrue(vm.purchaseError?.contains("expirou") == true)
+    }
+
+    func testQuotaPreservesBothPurchasesAndTerminalErrorsRetireOnlyTheirOwnID() async {
+        let api = MockBeneficiosAPI()
+        let vm = make(api)
+        let ids = [UUID(), UUID()]
+        for id in ids {
+            let pending = PendingPurchase(compraPendenteId: id, expiraEm: Date().addingTimeInterval(300))
+            api.enqueuePurchaseResult(.success(.pending(pending)))
+            refill(vm, "200")
+            await vm.submitPurchase()
+        }
+        api.enqueuePurchaseResult(.failure(APIError.conflict("Há confirmações pendentes demais para esta carteira")))
+        refill(vm, "200")
+        await vm.submitPurchase()
+        XCTAssertTrue(vm.purchaseError?.contains("Limite de pendências") == true)
+        XCTAssertEqual(vm.pendingItems.map(\.id), ids.reversed())
+        api.enqueueConfirm(.failure(APIError.confirmationExpired))
+        await vm.confirm(id: ids[0], code: syntheticCode)
+        XCTAssertTrue(vm.purchaseError?.contains("expirou") == true)
+        XCTAssertTrue(vm.purchaseError?.contains("Peça ao colaborador que confira o extrato") == true)
+        XCTAssertEqual(vm.pendingItems.map(\.id), [ids[1]])
+        api.enqueueConfirm(.failure(APIError.confirmationExhausted))
+        await vm.confirm(id: ids[1], code: syntheticCode)
+        XCTAssertTrue(vm.purchaseError?.contains("esgotadas") == true)
+        XCTAssertTrue(vm.pendingItems.isEmpty)
+        XCTAssertTrue(vm.sessionHistory.isEmpty)
+        XCTAssertEqual(api.recordedConfirmations, ids)
+    }
+
+    func testCollaboratorLoadsCodesSeparatelyAndExpiresSession() async throws {
+        let api = MockBeneficiosAPI()
+        var expired = false
+        let vm = CollaboratorViewModel(api: api) { expired = true }
+        let item = PendingConfirmation(compraPendenteId: UUID(), estabelecimentoId: UUID(), categoria: "REFEICAO",
+                                       valorCentavos: 20000, codigo: syntheticCode, expiraEm: Date().addingTimeInterval(300))
+        api.enqueueConfirmations(.success([item]))
+        let list = try await vm.loadConfirmations()
+        XCTAssertEqual(list.map(\.id), [item.id])
+        XCTAssertTrue(list.first?.codigo == item.codigo)
+        XCTAssertTrue(SensitiveText.looksSensitive(item.codigo))
+        api.enqueueConfirmations(.failure(APIError.sessionExpired))
+        do {
+            _ = try await vm.loadConfirmations()
+            XCTFail()
+        } catch APIError.sessionExpired {
+            XCTAssertTrue(expired)
+        }
+    }
+
     func testOtpErrorMessagesAreDistinct() {
         let messages = [APIError.confirmationCodeInvalid, .confirmationExpired, .confirmationExhausted, .sessionExpired]
             .map { ErrorMessageMapper.message(for: $0, context: .purchase) }

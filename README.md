@@ -1,8 +1,30 @@
 # Beneficios iOS
 
-App iOS de **estudo** (SwiftUI, iOS 17+) que consome a API de benefícios corporativos (`beneficios-api`). Três perfis: **Colaborador** (saldo, carteiraId copiável, extrato paginado, tentativas de compra e diagnóstico de recusas), **Estabelecimento** (compra com idempotência e estorno) e **RH** (crédito em carteira). Sem dependências de terceiros.
+App iOS de **estudo** (SwiftUI, iOS 17+) que consome a API de benefícios corporativos (`beneficios-api`). Três perfis: **Colaborador** (saldo, carteiraId copiável, extrato paginado, tentativas de compra e diagnóstico de recusas), **Estabelecimento** (compra com idempotência, confirmação e estorno) e **RH** (crédito em carteira). Sem dependências de terceiros.
 
 > Dados fictícios. **Não é produção.** Nenhum segredo, e-mail pessoal ou empresa real no repositório.
+
+## Confirmar uma compra de valor alto
+
+Use duas sessões simultâneas, uma no caixa e outra no aparelho do colaborador. Na configuração padrão da API Java (`25955c4`), o fluxo começa em **R$ 200,00**, inclusive.
+
+1. O estabelecimento toca em **Cobrar**. A resposta `202` traz referência e validade. A compra fica pendente, sem débito e sem opção de estorno.
+2. O colaborador abre **Minha carteira → Confirmações** e toca em **Atualizar** se necessário. Confere valor e referência com o caixa antes de tocar em **Mostrar código**. Só o titular recebe o código pelo `GET /carteiras/me/confirmacoes`. Informe os seis dígitos apenas ao caixa. O assistente fica fora desse fluxo.
+3. O caixa digita o código na pendência correspondente e toca em **Confirmar compra**. O app envia `POST /compras/{id}/confirmar`. Só o `201` gera recibo e habilita o estorno no histórico da sessão.
+
+O prazo padrão de confirmação é de cinco minutos. Na mesma carteira, o limite é de **duas pendências por estabelecimento** e **cinco no total**, somando todos os estabelecimentos. O Java conta as compras não confirmadas criadas nos últimos cinco minutos, inclusive as que esgotaram as tentativas. Só a confirmação libera uma vaga antes de terminar esse prazo, contado desde a criação de cada pendência.
+
+O app usa o relógio do aparelho para exibir as pendências e habilitar a confirmação. Se estiver adiantado, a carteira pode ocultar um código ainda válido e o caixa pode encerrar o prazo antes do servidor. O Java verifica a validade na confirmação.
+
+Cada erro de código conta uma tentativa. O Java responde com 401 inclusive no terceiro erro e sinaliza o bloqueio com 423 na próxima tentativa. Um 409 na confirmação pode significar vencimento ou uso anterior. Se a resposta se perder, peça ao colaborador que confira o extrato antes de cobrar de novo.
+
+Cada toque em **Confirmar compra** envia o código no máximo uma vez. Se a sessão venceu ou está perto de vencer, o app tenta renová-la antes do envio. Se o servidor rejeitar essa renovação, o app encerra a sessão sem enviar o código. Um 401 da confirmação pode indicar um erro de código já contabilizado. O app mantém a pendência e a sessão, limpa o campo e aguarda nova digitação e novo toque.
+
+O caixa mantém as referências só na sessão atual. Sair ou fechar o app pode deixá-las inacessíveis até vencerem. A tela do colaborador oculta o código ao perder o foco. Atualize a lista para verificar se a compra ainda está pendente.
+
+| Caixa antes de digitar | Carteira antes de revelar |
+|---|---|
+| <img src="docs/screenshots/confirmacao-caixa.png" alt="Compra pendente com referência, validade e campo protegido" width="300"> | <img src="docs/screenshots/confirmacao-carteira.png" alt="Mesma referência na carteira, com o código oculto" width="300"> |
 
 ## Entender uma compra recusada
 
@@ -43,7 +65,7 @@ Decisões relevantes:
 - **Sessão**: token e expiração no Keychain (`WhenUnlockedThisDeviceOnly`). O perfil vem do claim `perfil` do JWT decodificado **sem validar assinatura**: serve só para rotear a tela; a autorização é do backend. O `SessionManager` renova a sessão com o refresh token rotativo, uma renovação por vez.
 - **Rede**: `URLSessionConfiguration.ephemeral` (sem cache em disco nem cookies), timeout 30 s por requisição e 60 s por recurso (o lock timeout do backend é 5 s e o 503 precisa chegar limpo). Nada de token/senha em log; `Session` redige o token ao imprimir.
 - **Datas**: o backend emite 0 a 9 dígitos de fração; decoder próprio.
-- **Erros**: `ProblemDetail` com todos os campos opcionais (o backend não envia `type`). 401 no login = credenciais inválidas; 401 nas demais rotas = sessão expirada; 503 = tente novamente com a **mesma** chave; 422 de compra tem mensagem única (o backend usa o mesmo `detail` para saldo e categoria).
+- **Erros**: `ProblemDetail` com todos os campos opcionais (o backend não envia `type`). 401 no login = credenciais inválidas; 401 em `/confirmar` mantém a sessão e não dispara reenvio. O detalhe reconhecido permite mostrar a mensagem específica de código incorreto. Outros 401 autenticados acionam o tratamento de sessão; 503 = tente novamente com a **mesma** chave; 422 de compra tem mensagem única (o backend usa o mesmo `detail` para saldo e categoria).
 - **Idempotência**: a chave nasce na primeira tentativa e é reutilizada após 503, rede/timeout, 500/502/504 e resposta ilegível; nova após 2xx, mudança de carteira/valor ou erro definitivo. `reset()` (logout/401) libera a tentativa em voo; um envio antigo que terminar depois é descartado (`superseded`). `alreadyInFlight` e `superseded` são no-op para a UI.
 - **ATS**: exceção só em Debug (`NSAllowsLocalNetworking`); Release exige https (checado em CI por `scripts/check-ats.sh`).
 
@@ -78,8 +100,21 @@ xcodebuild test -project BeneficiosApp.xcodeproj -scheme BeneficiosApp \
 
 - O scheme roda `BeneficiosCoreTests` e `AppTests` no simulador. Os testes de Keychain precisam do simulador e de assinatura ad-hoc (não passe `CODE_SIGNING_ALLOWED=NO`).
 - `swift test` (macOS) roda o Core, mas pula o teste de Keychain.
-- Nenhum teste depende do backend no ar. Nas fixtures de `Tests/BeneficiosCoreTests/Fixtures` o token está redigido.
+- Os testes desse scheme independem do backend. Nas fixtures de `Tests/BeneficiosCoreTests/Fixtures` o token está redigido.
 - Cada `xcodebuild` imprime um "Executed N tests" **por bundle** (Core e App); some os dois.
+
+### Confirmação contra Java local
+
+Use o seed padrão da API em uma base **isolada e descartável**, sem pendências anteriores. O teste credita a carteira de demonstração, cria uma compra, verifica o saldo antes e depois de errar o código, confirma pelo caixa e repete o POST para conferir que o saldo caiu uma única vez. O teste consulta o código como titular e o digita com `typeText`. O `.xcresult` pode conter o texto digitado. Mantenha o resultado local e descarte-o após a verificação. Uma segunda compra fica pendente para as capturas do caixa e da carteira, ambas com o código oculto. Descarte a base ao final.
+
+Com o projeto gerado e a API na porta local escolhida, execute o exemplo ajustando a porta e o simulador. Sem a variável de ambiente local o teste é pulado.
+
+```bash
+TEST_RUNNER_CONFIRMATION_LOCAL_URL=http://127.0.0.1:19761 \
+  xcodebuild test -project BeneficiosApp.xcodeproj -scheme BeneficiosUITests \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -only-testing:UITests/ConfirmationUITests -parallel-testing-enabled NO
+```
 
 ## CI
 

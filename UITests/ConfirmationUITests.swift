@@ -1,0 +1,135 @@
+import XCTest
+
+/// Requer Java local isolado com seed padrão. O `.xcresult` pode registrar o texto enviado por `typeText`.
+/// Capturas explícitas só com campo vazio ou código oculto.
+@MainActor
+final class ConfirmationUITests: XCTestCase {
+    private let wallet = "10000000-0000-0000-0000-000000000001"
+    private let app = XCUIApplication()
+    private let session = URLSession(configuration: .ephemeral)
+    private var base = ""
+
+    private func request(_ path: String, token: String? = nil, body: [String: Any]? = nil,
+                         status: Int = 200) async throws -> Data {
+        var request = URLRequest(url: try XCTUnwrap(URL(string: base + path)))
+        if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        if let body {
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
+        let (data, response) = try await session.data(for: request)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, status)
+        return data
+    }
+
+    private func login(_ role: String) async throws -> String {
+        let data = try await request("/auth/login", body: [
+            "username": role + ".demo@example.invalid", "password": "password"
+        ])
+        struct Login: Decodable { let accessToken: String }
+        return try JSONDecoder().decode(Login.self, from: data).accessToken
+    }
+
+    private func balance(_ token: String) async throws -> Int {
+        struct Wallet: Decodable { let carteiraId: String; let saldoCentavos: Int }
+        let data = try await request("/carteiras/me/saldo", token: token)
+        let wallets = try JSONDecoder().decode([Wallet].self, from: data)
+        return try XCTUnwrap(wallets.first { $0.carteiraId == wallet }?.saldoCentavos)
+    }
+
+    private func enter(_ value: String, in field: XCUIElement) {
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        // O campo pode existir antes de receber foco. Um teclado físico também
+        // permite digitar, mesmo sem teclado na tela. Repita só o toque.
+        let focus = NSPredicate(format: "hasKeyboardFocus == true")
+        for _ in 0..<3 {
+            guard field.wait(for: \.isHittable, toEqual: true, timeout: 5) else { continue }
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let ready = XCTNSPredicateExpectation(predicate: focus, object: field)
+            if XCTWaiter.wait(for: [ready], timeout: 3) == .completed {
+                field.typeText(value)
+                return
+            }
+        }
+        XCTFail("Campo sem foco de teclado: \(field.identifier)")
+    }
+
+    private func launch(_ role: String) {
+        app.launchEnvironment["BENEFICIOS_API_BASE_URL"] = base
+        app.launchEnvironment["BENEFICIOS_DIAGNOSIS_BASE_URL"] = base
+        app.launchArguments = ["-uiTestResetSession"]
+        app.launch()
+        enter(role + ".demo@example.invalid", in: app.textFields["login.username"])
+        enter("password", in: app.secureTextFields["login.password"])
+        app.buttons["login.submit"].tap()
+        let target = role == "estabelecimento" ? app.textFields["merchant.walletId"]
+            : app.buttons["collaborator.confirmations"]
+        XCTAssertTrue(target.waitForExistence(timeout: 15))
+        let deadline = Date().addingTimeInterval(12)
+        repeat {
+            for title in ["Not Now", "Agora Não"] {
+                let cancel = app.buttons[title].firstMatch
+                if cancel.waitForExistence(timeout: 1), cancel.isHittable { cancel.tap() }
+            }
+        } while !target.isHittable && Date() < deadline
+        XCTAssertTrue(target.isHittable)
+    }
+
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func testConfirmation() async throws {
+        continueAfterFailure = false
+        guard let url = ProcessInfo.processInfo.environment["CONFIRMATION_LOCAL_URL"],
+              url.range(of: #"^http://127\.0\.0\.1:[0-9]+$"#, options: .regularExpression) != nil
+        else { throw XCTSkip("Defina o endereço da API local isolada.") }
+        base = url
+        let hr = try await login("rh")
+        let owner = try await login("colaborador")
+        _ = try await request("/carteiras/\(wallet)/creditos", token: hr,
+                              body: ["valorCentavos": 60000], status: 201)
+        let before = try await balance(owner)
+        launch("estabelecimento")
+        enter(wallet, in: app.textFields["merchant.walletId"])
+        enter("200", in: app.textFields["merchant.amount"])
+        app.buttons["merchant.submit"].tap()
+        let field = app.secureTextFields["merchant.code"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        let pending = try await balance(owner)
+        XCTAssertEqual(pending, before)
+        struct Confirmation: Decodable { let codigo: String; let compraPendenteId: String }
+        let data = try await request("/carteiras/me/confirmacoes", token: owner)
+        let items = try JSONDecoder().decode([Confirmation].self, from: data)
+        XCTAssertEqual(items.count, 1)
+        let item = try XCTUnwrap(items.first)
+        let wrong = (item.codigo.first == "0" ? "1" : "0") + item.codigo.dropFirst()
+        enter(wrong, in: field)
+        app.buttons["merchant.confirm"].tap()
+        XCTAssertTrue(app.staticTexts["merchant.confirmError"].waitForExistence(timeout: 5))
+        let afterError = try await balance(owner)
+        XCTAssertEqual(afterError, before)
+        enter(item.codigo, in: field)
+        app.buttons["merchant.confirm"].tap()
+        XCTAssertTrue(app.staticTexts["merchant.receipt"].waitForExistence(timeout: 10))
+        let merchant = try await login("estabelecimento")
+        _ = try await request("/compras/\(item.compraPendenteId)/confirmar", token: merchant,
+                              body: ["codigo": item.codigo], status: 409)
+        let after = try await balance(owner)
+        XCTAssertEqual(after, before - 20000)
+
+        enter("200", in: app.textFields["merchant.amount"])
+        app.buttons["merchant.submit"].tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        capture("caixa")
+        app.terminate()
+        launch("colaborador")
+        app.buttons["collaborator.confirmations"].tap()
+        XCTAssertTrue(app.buttons["confirmation.reveal"].waitForExistence(timeout: 10))
+        capture("carteira")
+    }
+}

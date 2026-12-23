@@ -42,14 +42,8 @@ struct MerchantView: View {
             if let error = model.purchaseError {
                 Section { ErrorBanner(message: error, identifier: "merchant.purchaseError") }
             }
-            if let pending = model.lastPendingPurchase {
-                Section("Aguardando confirmação") {
-                    Text("Valor alto: o colaborador precisa informar o código de confirmação. Nenhum valor foi debitado.")
-                    Text("Expira \(pending.expiraEm.formatted(date: .omitted, time: .shortened))")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityIdentifier("merchant.pending")
+            ForEach(model.pendingItems) { item in
+                MerchantConfirmation(model: model, item: item)
             }
             if let receipt = model.lastPurchaseReceipt {
                 Section("Compra registrada") {
@@ -126,4 +120,47 @@ struct MerchantView: View {
 
 #Preview {
     NavigationStack { MerchantView(model: MerchantViewModel(api: MockBeneficiosAPI(), onSessionExpired: {})) }
+}
+
+private struct MerchantConfirmation: View {
+    let model: MerchantViewModel
+    let item: MerchantViewModel.PendingItem
+    @Environment(\.scenePhase) private var phase
+    @State private var code = ""
+
+    var body: some View {
+        Section("Aguardando confirmação") {
+            Text(Money.format(cents: item.cents)).font(.headline)
+            Text("Referência \(item.id.lowercasedString)").font(.footnote.monospaced())
+            TimelineView(.periodic(from: .now, by: 1)) { tick in
+                if tick.date >= item.purchase.expiraEm {
+                    Text("Prazo encerrado. \(ErrorMessageMapper.checkStatement)")
+                        .onAppear { code = "" }
+                } else {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Peça ao colaborador que abra Minha carteira → Confirmações e confira o valor e a referência. Digite aqui o código informado.")
+                        Text("Expira às \(item.purchase.expiraEm.formatted(date: .omitted, time: .standard))")
+                            .foregroundStyle(.secondary)
+                        SecureField("Código de 6 dígitos", text: $code)
+                            .keyboardType(.numberPad)
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityIdentifier("merchant.code")
+                        if let error = item.error {
+                            Text(error).foregroundStyle(.red).accessibilityIdentifier("merchant.confirmError")
+                        }
+                        Button("Confirmar compra") {
+                            let input = code
+                            code = ""
+                            dismissKeyboard()
+                            Task { await model.confirm(id: item.id, code: input) }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!MerchantViewModel.validCode(code) || model.isSubmittingPurchase)
+                        .accessibilityIdentifier("merchant.confirm")
+                    }
+                }
+            }
+        }
+        .onChange(of: phase) { _, value in if value != .active { code = "" } }
+    }
 }
