@@ -11,12 +11,19 @@ struct MerchantView: View {
     var body: some View {
         Form {
             Section("Nova compra") {
-                TextField("ID da carteira (UUID)", text: $model.walletIdInput)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .font(.body.monospaced())
-                    .accessibilityLabel("Identificador da carteira")
-                    .accessibilityIdentifier("merchant.walletId")
+                HStack {
+                    TextField("ID da carteira (UUID)", text: $model.walletIdInput)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .font(.body.monospaced())
+                        .accessibilityLabel("Identificador da carteira")
+                        .accessibilityIdentifier("merchant.walletId")
+                    PasteButton(payloadType: String.self) { strings in
+                        if let text = strings.first { model.pasteWallet(text) }
+                    }
+                    .accessibilityLabel("Colar identificador da carteira")
+                    .accessibilityIdentifier("merchant.pasteWallet")
+                }
                 if let help = model.walletIdHelp {
                     Text(help).font(.footnote).foregroundStyle(.orange)
                         .accessibilityIdentifier("merchant.walletHelp")
@@ -131,6 +138,7 @@ private struct MerchantConfirmation: View {
     var body: some View {
         Section("Aguardando confirmação") {
             Text(Money.format(cents: item.cents)).font(.headline)
+                .accessibilityIdentifier("merchant.pendingAmount")
             Text("Referência \(item.id.lowercasedString)").font(.footnote.monospaced())
             TimelineView(.periodic(from: .now, by: 1)) { tick in
                 if tick.date >= item.purchase.expiraEm {

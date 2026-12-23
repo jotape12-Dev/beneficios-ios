@@ -18,7 +18,10 @@ final class MerchantViewModel {
     private let purchaseAttempt: PurchaseAttempt
     private let onSessionExpired: () -> Void
 
-    var walletIdInput: String = ""
+    private var invalidPaste = false
+    var walletIdInput: String = "" {
+        didSet { invalidPaste = false }
+    }
     var amountInput: String = ""
     private(set) var isSubmittingPurchase: Bool = false
     private(set) var purchaseError: String?
@@ -58,12 +61,20 @@ final class MerchantViewModel {
         UUID(uuidString: walletIdInput.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
+    func pasteWallet(_ text: String) {
+        let id = UUID(uuidString: text.trimmingCharacters(in: .whitespacesAndNewlines))
+        // Uma colagem inválida não pode deixar a carteira anterior pronta para cobrança.
+        walletIdInput = id?.lowercasedString ?? ""
+        invalidPaste = id == nil
+    }
+
     var parsedAmountCents: Int64? {
         Money.parse(amountInput)
     }
 
     /// Explica o botão desabilitado quando o identificador digitado não é um UUID.
     var walletIdHelp: String? {
+        if invalidPaste { return AmountInput.walletHelp }
         let t = walletIdInput.trimmingCharacters(in: .whitespacesAndNewlines)
         return t.isEmpty || parsedWalletId != nil ? nil : AmountInput.walletHelp
     }

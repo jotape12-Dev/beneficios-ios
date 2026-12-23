@@ -387,6 +387,20 @@ final class MerchantViewModelTests: XCTestCase {
         XCTAssertTrue(api.recordedPurchases.isEmpty)
     }
 
+    func testPasteWalletValidatesBeforeEnablingPurchase() {
+        let vm = make(MockBeneficiosAPI())
+        vm.pasteWallet("  \(Fx.walletB.uuidString)\n")
+        XCTAssertEqual(vm.walletIdInput, Fx.walletB.lowercasedString)
+        XCTAssertTrue(vm.canSubmitPurchase)
+        vm.pasteWallet("texto sem identificador")
+        XCTAssertTrue(vm.walletIdInput.isEmpty)
+        XCTAssertFalse(vm.canSubmitPurchase)
+        XCTAssertEqual(vm.walletIdHelp, AmountInput.walletHelp)
+        vm.walletIdInput = Fx.walletA.uuidString
+        XCTAssertNil(vm.walletIdHelp)
+        XCTAssertTrue(vm.canSubmitPurchase)
+    }
+
     /// M7: 202 é pendência sem débito — não vira recibo nem entra no histórico de estorno.
     func testPendingPurchaseIsNotReceiptNorHistory() async {
         let api = MockBeneficiosAPI()

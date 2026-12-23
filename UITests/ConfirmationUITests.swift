@@ -83,12 +83,47 @@ final class ConfirmationUITests: XCTestCase {
         add(attachment)
     }
 
-    func testConfirmation() async throws {
+    private func configureLocalAPI() throws {
         continueAfterFailure = false
         guard let url = ProcessInfo.processInfo.environment["CONFIRMATION_LOCAL_URL"],
               url.range(of: #"^http://127\.0\.0\.1:[0-9]+$"#, options: .regularExpression) != nil
         else { throw XCTSkip("Defina o endereço da API local isolada.") }
         base = url
+    }
+
+    func testWalletPaste() throws {
+        try configureLocalAPI()
+        launch("colaborador")
+        let copy = app.buttons["collaborator.copy.REFEICAO"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 20))
+        copy.tap()
+        app.terminate()
+        launch("estabelecimento")
+        let field = app.textFields["merchant.walletId"]
+        let paste = app.buttons["merchant.pasteWallet"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 10))
+        XCTAssertTrue(paste.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        XCTAssertNotEqual(field.value as? String, wallet)
+        paste.tap()
+        let pasted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", wallet), object: field)
+        wait(for: [pasted], timeout: 10)
+    }
+
+    private func submitAndWaitForCode() -> XCUIElement {
+        let submit = app.buttons["merchant.submit"]
+        XCTAssertTrue(submit.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        submit.tap()
+        // Aguarde o 202 antes de procurar o campo, que pode ficar abaixo da dobra no 17e.
+        let pending = app.staticTexts["merchant.pendingAmount"]
+        XCTAssertTrue(pending.waitForExistence(timeout: 35), "A cobrança não exibiu a pendência")
+        let field = app.secureTextFields["merchant.code"]
+        if !field.isHittable { app.swipeUp() }
+        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        return field
+    }
+
+    func testConfirmation() async throws {
+        try configureLocalAPI()
         let hr = try await login("rh")
         let owner = try await login("colaborador")
         _ = try await request("/carteiras/\(wallet)/creditos", token: hr,
@@ -97,9 +132,7 @@ final class ConfirmationUITests: XCTestCase {
         launch("estabelecimento")
         enter(wallet, in: app.textFields["merchant.walletId"])
         enter("200", in: app.textFields["merchant.amount"])
-        app.buttons["merchant.submit"].tap()
-        let field = app.secureTextFields["merchant.code"]
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        let field = submitAndWaitForCode()
         let pending = try await balance(owner)
         XCTAssertEqual(pending, before)
         struct Confirmation: Decodable { let codigo: String; let compraPendenteId: String }
@@ -123,8 +156,7 @@ final class ConfirmationUITests: XCTestCase {
         XCTAssertEqual(after, before - 20000)
 
         enter("200", in: app.textFields["merchant.amount"])
-        app.buttons["merchant.submit"].tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        _ = submitAndWaitForCode()
         capture("caixa")
         app.terminate()
         launch("colaborador")
