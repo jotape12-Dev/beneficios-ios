@@ -38,12 +38,13 @@ struct CollaboratorView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(CategoryLabel.text(for: wallet.categoria)).font(.headline)
                             .accessibilityIdentifier("collaborator.wallet.\(wallet.categoria)")
-                        Text(Money.format(cents: wallet.saldoCentavos)).font(.title2.bold())
+                        MoneyText(cents: wallet.saldoCentavos).font(.title2.bold())
                             .accessibilityLabel("Saldo \(Money.format(cents: wallet.saldoCentavos))")
                             .accessibilityIdentifier("collaborator.balance.\(wallet.categoria)")
                         HStack {
                             Text(wallet.carteiraId.lowercasedString)
                                 .font(.caption.monospaced())
+                                .fixedSize(horizontal: false, vertical: true)
                                 .textSelection(.enabled)
                                 .accessibilityIdentifier("collaborator.walletId.\(wallet.categoria)")
                             Spacer()
@@ -89,7 +90,7 @@ struct CollaboratorView: View {
                 }
             }
         }
-        .navigationTitle("Minha carteira")
+        .screenTitle("Minha carteira")
         .refreshable { await model.loadInitial() }
         .task { await model.loadInitial() }
     }
@@ -108,13 +109,14 @@ struct StatementRow: View {
     private var sign: String { entry.tipo == .debito ? "−" : "+" }
 
     var body: some View {
-        HStack {
+        AdaptiveRow {
             VStack(alignment: .leading) {
                 Text(title).font(.body)
                 Text(DateFormatting.formatPtBR(entry.criadoEm)).font(.caption).foregroundStyle(.secondary)
             }
-            Spacer()
-            Text("\(sign) \(Money.format(cents: entry.valorCentavos))")
+            .wrapsInRow()
+        } trailing: { _ in
+            MoneyText(cents: entry.valorCentavos, prefix: "\(sign) ")
                 .foregroundStyle(entry.tipo == .debito ? Color.red : Color.green)
         }
         .accessibilityElement(children: .combine)
@@ -154,7 +156,7 @@ private struct ConfirmationsView: View {
             if phase == .active {
                 ForEach(items) { item in
                     Section(CategoryLabel.text(for: item.categoria)) {
-                        Text(Money.format(cents: item.valorCentavos)).font(.title2.bold())
+                        MoneyText(cents: item.valorCentavos).font(.title2.bold())
                         Text("Referência \(item.id.lowercasedString)").font(.footnote.monospaced())
                         Text("Expira às \(item.expiraEm.formatted(date: .omitted, time: .standard))")
                         if revealed == item.id {
@@ -171,7 +173,7 @@ private struct ConfirmationsView: View {
             }
             Button("Atualizar") { generation += 1 }.disabled(loading)
         }
-        .navigationTitle("Confirmações")
+        .screenTitle("Confirmações")
         .task(id: generation) {
             guard phase == .active else { return }
             loading = true

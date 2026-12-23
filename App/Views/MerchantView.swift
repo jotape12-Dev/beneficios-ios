@@ -7,11 +7,17 @@ struct MerchantView: View {
     @State private var showReversalAlert = false
     @State private var reversalTarget: Int64 = 0
     @State private var reversalIsManual = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Com tamanhos de acessibilidade, o botão Colar não deixa espaço para o campo.
+    private var walletLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout())
+    }
 
     var body: some View {
         Form {
             Section("Nova compra") {
-                HStack {
+                walletLayout {
                     TextField("ID da carteira (UUID)", text: $model.walletIdInput)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -25,10 +31,7 @@ struct MerchantView: View {
                     .accessibilityIdentifier("merchant.pasteWallet")
                 }
                 if let id = model.walletIdToCheck {
-                    Text(id).font(.footnote.monospaced()).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel("Identificador completo: \(id)")
-                        .accessibilityIdentifier("merchant.walletFull")
+                    WalletIdCheck(id: id, identifier: "merchant.walletFull")
                 }
                 if let help = model.walletIdHelp {
                     Text(help).font(.footnote).foregroundStyle(.orange)
@@ -36,6 +39,7 @@ struct MerchantView: View {
                 }
                 TextField("Valor (ex.: 25,50)", text: $model.amountInput)
                     .keyboardType(.decimalPad)
+                    .minimumScaleFactor(MoneyText.minimumScale)
                     .accessibilityLabel("Valor em reais")
                     .accessibilityIdentifier("merchant.amount")
                 if let help = model.amountHelp {
@@ -62,7 +66,7 @@ struct MerchantView: View {
                 Section("Compra registrada") {
                     VStack(alignment: .leading) {
                         Text("Lançamento \(receipt.lancamentoId)")
-                        Text(Money.format(cents: receipt.valorCentavos))
+                        MoneyText(cents: receipt.valorCentavos)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("merchant.receipt")
@@ -84,12 +88,13 @@ struct MerchantView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 ForEach(model.sessionHistory) { item in
-                    HStack {
+                    AdaptiveRow {
                         VStack(alignment: .leading) {
-                            Text("#\(item.lancamentoId) · \(Money.format(cents: item.valorCentavos))")
+                            MoneyText(cents: item.valorCentavos, prefix: "#\(item.lancamentoId) · ")
                             Text(item.carteiraId.lowercasedString).font(.caption2.monospaced()).foregroundStyle(.secondary)
+                                .wrapsInRow()
                         }
-                        Spacer()
+                    } trailing: { _ in
                         if item.estornada {
                             Text("Estornada").foregroundStyle(.secondary)
                                 .accessibilityIdentifier("merchant.history.reversed.\(item.lancamentoId)")
@@ -123,11 +128,11 @@ struct MerchantView: View {
             if let r = model.lastReversalReceipt {
                 Section("Estorno realizado") {
                     Text("Estorno \(r.estornoId) da compra \(r.compraId)")
-                    Text(Money.format(cents: r.valorCentavos))
+                    MoneyText(cents: r.valorCentavos)
                 }
             }
         }
-        .navigationTitle("Estabelecimento")
+        .screenTitle("Estabelecimento")
         .alert("Estornar compra?", isPresented: $showReversalAlert) {
             Button("Cancelar", role: .cancel) {}
             Button("Estornar", role: .destructive) {
@@ -153,7 +158,7 @@ private struct MerchantConfirmation: View {
 
     var body: some View {
         Section("Aguardando confirmação") {
-            Text(Money.format(cents: item.cents)).font(.headline)
+            MoneyText(cents: item.cents).font(.headline)
                 .accessibilityIdentifier("merchant.pendingAmount")
             Text("Referência \(item.id.lowercasedString)").font(.footnote.monospaced())
             TimelineView(.periodic(from: .now, by: 1)) { tick in

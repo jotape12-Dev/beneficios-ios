@@ -232,6 +232,15 @@ final class CollaboratorViewModelTests: XCTestCase {
 
 @MainActor
 final class HRViewModelTests: XCTestCase {
+    func testShowsTheWholeWalletIdOnlyWhenValid() {
+        let vm = HRViewModel(api: MockBeneficiosAPI(), onSessionExpired: { XCTFail() })
+        XCTAssertNil(vm.walletIdToCheck)
+        vm.walletIdInput = "  \(Fx.walletB.uuidString)\n"
+        XCTAssertEqual(vm.walletIdToCheck, Fx.walletB.uuidString.lowercased())
+        vm.walletIdInput = "10000000-0000"
+        XCTAssertNil(vm.walletIdToCheck)
+    }
+
     func testCreditSuccess() async {
         let api = MockBeneficiosAPI()
         api.enqueueCredit(.success(CreditReceipt(lancamentoId: 7, carteiraId: Fx.walletA, valorCentavos: 50000)))
