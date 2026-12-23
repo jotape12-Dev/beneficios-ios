@@ -107,6 +107,8 @@ final class ConfirmationUITests: XCTestCase {
         paste.tap()
         let pasted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", wallet), object: field)
         wait(for: [pasted], timeout: 10)
+        XCTAssertEqual(app.staticTexts["merchant.walletFull"].label, "Identificador completo: " + wallet)
+        capture("caixa-colar")
     }
 
     private func submitAndWaitForCode() -> XCUIElement {
