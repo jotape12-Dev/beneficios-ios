@@ -22,6 +22,7 @@ struct HRView: View {
                 }
                 TextField("Valor (ex.: 500,00)", text: $model.amountInput)
                     .keyboardType(.decimalPad)
+                    .minimumScaleFactor(MoneyText.minimumScale)
                     .accessibilityLabel("Valor em reais")
                     .accessibilityIdentifier("hr.amount")
                 if let help = model.amountHelp {
@@ -44,7 +45,7 @@ struct HRView: View {
                 Section("Crédito realizado") {
                     VStack(alignment: .leading) {
                         Text("Lançamento \(receipt.lancamentoId)")
-                        Text(Money.format(cents: receipt.valorCentavos))
+                        MoneyText(cents: receipt.valorCentavos)
                         Text(receipt.carteiraId.lowercasedString).font(.caption.monospaced())
                     }
                     .accessibilityElement(children: .combine)

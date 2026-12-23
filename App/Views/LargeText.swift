@@ -1,26 +1,58 @@
 import SwiftUI
+import BeneficiosCore
 
-/// Lado a lado nos tamanhos comuns; empilhado nos de acessibilidade, em que duas colunas
-/// partem valores, datas e botões no meio da palavra.
+/// Todo valor em dinheiro da tela passa por aqui: uma linha só, que reduz a letra em vez de quebrar ou cortar.
+/// A escala mínima comporta o maior valor da API (`Int64.max` centavos) no maior texto; ver `MoneyTextTests`.
+struct MoneyText: View {
+    static let minimumScale: CGFloat = 0.2
+    let text: String
+
+    init(cents: Int64, prefix: String = "") { text = prefix + Money.format(cents: cents) }
+
+    var body: some View {
+        Text(text).lineLimit(1).minimumScaleFactor(Self.minimumScale)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Lado a lado quando cabe; empilhado nos tamanhos de acessibilidade ou quando um valor longo
+/// não deixa espaço para o texto ao lado.
 struct AdaptiveRow<Leading: View, Trailing: View>: View {
     var alignment: VerticalAlignment = .center
     @ViewBuilder let leading: Leading
-    @ViewBuilder let trailing: Trailing
+    /// Recebe o alinhamento do lado em que ficou.
+    @ViewBuilder let trailing: (HorizontalAlignment) -> Trailing
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 8) {
-                leading
-                trailing
-            }
+            stacked
         } else {
-            HStack(alignment: alignment) {
-                leading
-                Spacer(minLength: 8)
-                trailing.layoutPriority(1) // o valor não quebra; quem quebra é o texto ao lado
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: alignment) {
+                    leading
+                    Spacer(minLength: 8)
+                    trailing(.trailing).layoutPriority(1)
+                }
+                stacked
             }
         }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            leading
+            trailing(.leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension View {
+    /// Texto que pode quebrar linha dentro de `AdaptiveRow`: pede só uma largura mínima razoável.
+    func wrapsInRow() -> some View { 
+        fixedSize(horizontal: false, vertical: true)
+            .frame(idealWidth: 110, maxWidth: .infinity, alignment: .leading)
     }
 }
 

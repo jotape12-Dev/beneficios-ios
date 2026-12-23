@@ -39,6 +39,7 @@ struct MerchantView: View {
                 }
                 TextField("Valor (ex.: 25,50)", text: $model.amountInput)
                     .keyboardType(.decimalPad)
+                    .minimumScaleFactor(MoneyText.minimumScale)
                     .accessibilityLabel("Valor em reais")
                     .accessibilityIdentifier("merchant.amount")
                 if let help = model.amountHelp {
@@ -65,7 +66,7 @@ struct MerchantView: View {
                 Section("Compra registrada") {
                     VStack(alignment: .leading) {
                         Text("Lançamento \(receipt.lancamentoId)")
-                        Text(Money.format(cents: receipt.valorCentavos))
+                        MoneyText(cents: receipt.valorCentavos)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("merchant.receipt")
@@ -89,10 +90,11 @@ struct MerchantView: View {
                 ForEach(model.sessionHistory) { item in
                     AdaptiveRow {
                         VStack(alignment: .leading) {
-                            Text("#\(item.lancamentoId) · \(Money.format(cents: item.valorCentavos))")
+                            MoneyText(cents: item.valorCentavos, prefix: "#\(item.lancamentoId) · ")
                             Text(item.carteiraId.lowercasedString).font(.caption2.monospaced()).foregroundStyle(.secondary)
+                                .wrapsInRow()
                         }
-                    } trailing: {
+                    } trailing: { _ in
                         if item.estornada {
                             Text("Estornada").foregroundStyle(.secondary)
                                 .accessibilityIdentifier("merchant.history.reversed.\(item.lancamentoId)")
@@ -126,7 +128,7 @@ struct MerchantView: View {
             if let r = model.lastReversalReceipt {
                 Section("Estorno realizado") {
                     Text("Estorno \(r.estornoId) da compra \(r.compraId)")
-                    Text(Money.format(cents: r.valorCentavos))
+                    MoneyText(cents: r.valorCentavos)
                 }
             }
         }
@@ -156,7 +158,7 @@ private struct MerchantConfirmation: View {
 
     var body: some View {
         Section("Aguardando confirmação") {
-            Text(Money.format(cents: item.cents)).font(.headline)
+            MoneyText(cents: item.cents).font(.headline)
                 .accessibilityIdentifier("merchant.pendingAmount")
             Text("Referência \(item.id.lowercasedString)").font(.footnote.monospaced())
             TimelineView(.periodic(from: .now, by: 1)) { tick in

@@ -62,16 +62,17 @@ struct SalesHistoryView: View {
     private func row(_ sale: Sale) -> some View {
         AdaptiveRow {
             VStack(alignment: .leading, spacing: 2) {
-                Text(Money.format(cents: sale.valorCentavos)).font(.body.monospacedDigit())
+                MoneyText(cents: sale.valorCentavos).font(.body.monospacedDigit())
                 Text("#\(String(sale.id)) · \(DateFormatting.formatPtBR(sale.criadoEm))")
                     .font(.caption).foregroundStyle(.secondary)
+                    .wrapsInRow()
                 if sale.estornada {
                     Text(sale.estornadaEm.map { "Estornada em \(DateFormatting.formatPtBR($0))" } ?? "Estornada")
                         .font(.caption.weight(.semibold))
                         .accessibilityIdentifier("sales.reversed.\(sale.id)")
                 }
             }
-        } trailing: {
+        } trailing: { _ in
             if merchant.reversingPurchaseId == sale.id {
                 ProgressView().accessibilityLabel("Estornando")
             } else if !sale.estornada {

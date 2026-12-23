@@ -78,9 +78,10 @@ struct AttemptRow: View {
                     Text(AttemptText.merchant(attempt.merchantId)).font(.body)
                     Text(DateFormatting.formatPtBR(attempt.occurredAt)).font(.caption).foregroundStyle(.secondary)
                 }
-            } trailing: {
-                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
-                    Text(Money.format(cents: attempt.amountCents)).font(.body.monospacedDigit())
+                .wrapsInRow()
+            } trailing: { side in
+                VStack(alignment: side, spacing: 2) {
+                    MoneyText(cents: attempt.amountCents).font(.body.monospacedDigit())
                     Text(AttemptText.status(attempt.status)).font(.caption.weight(.semibold))
                 }
             }
@@ -99,7 +100,7 @@ struct AttemptDetailView: View {
                 Section {
                     LabeledContent("Situação", value: AttemptText.status(h.status))
                         .accessibilityIdentifier("attempt.status")
-                    LabeledContent("Valor", value: Money.format(cents: h.amountCents))
+                    LabeledContent("Valor") { MoneyText(cents: h.amountCents) }
                         .accessibilityIdentifier("attempt.amount")
                     LabeledContent("Local", value: AttemptText.merchant(h.merchantId))
                     LabeledContent("Quando", value: DateFormatting.formatPtBR(h.occurredAt))
@@ -209,9 +210,9 @@ struct DiagnosisSection: View {
                     model.select(c)
                 } label: {
                     AdaptiveRow {
-                        Text(DateFormatting.formatPtBR(c.occurredAt))
-                    } trailing: {
-                        Text(Money.format(cents: c.amountCents))
+                        Text(DateFormatting.formatPtBR(c.occurredAt)).wrapsInRow()
+                    } trailing: { _ in
+                        MoneyText(cents: c.amountCents)
                     }
                 }
                 .accessibilityLabel("Escolher tentativa de \(Money.format(cents: c.amountCents)) em \(DateFormatting.formatPtBR(c.occurredAt))")
@@ -264,6 +265,7 @@ struct GeneralDiagnosisView: View {
                 Section {
                     TextField("Valor (opcional), ex.: 81,00", text: $model.amountInput)
                         .keyboardType(.decimalPad)
+                        .minimumScaleFactor(MoneyText.minimumScale)
                         .accessibilityIdentifier("diagnosis.amount")
                     DatePicker("Data da compra", selection: $model.date, in: ...Date(), displayedComponents: .date)
                         .accessibilityIdentifier("diagnosis.date")
@@ -273,7 +275,7 @@ struct GeneralDiagnosisView: View {
             }
             if let c = model.selectedCandidate {
                 Section("Tentativa escolhida") {
-                    LabeledContent("Valor", value: Money.format(cents: c.amountCents))
+                    LabeledContent("Valor") { MoneyText(cents: c.amountCents) }
                         .accessibilityIdentifier("diagnosis.selected.amount")
                     LabeledContent("Quando", value: DateFormatting.formatPtBR(c.occurredAt))
                         .accessibilityIdentifier("diagnosis.selected.occurredAt")

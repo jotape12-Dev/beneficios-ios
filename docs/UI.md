@@ -38,7 +38,7 @@ Limite: se o resultado for incerto e o usuário alterar o valor e depois voltar 
 | 5xx/decoding | Erro temporário no servidor… / Resposta inesperada do servidor… |
 
 ## Acessibilidade
-Rótulos em campos e botões, Dynamic Type nativo. Nos tamanhos de acessibilidade, linhas com valor ou botão ao lado do texto ficam empilhadas (`AdaptiveRow`). A partir de xxxLarge, o título das telas usa o formato compacto, que não corta. No RH e no caixa, o identificador completo da carteira aparece abaixo do campo.
+Rótulos em campos e botões, Dynamic Type nativo. Nos tamanhos de acessibilidade, linhas com valor ou botão ao lado do texto ficam empilhadas (`AdaptiveRow`). Valores em dinheiro usam `MoneyText`: uma linha só, que reduz a letra em vez de quebrar ou cortar, até o maior valor da API (`Int64.max` centavos, R$ 92.233.720.368.547.758,07). Dois textos corridos não podem reduzir a letra e ainda partem valores longos: o alerta de estorno e a frase do diagnóstico, que vem do servidor. No iPhone SE, com o maior texto, R$ 123.456,78 cabe inteiro e R$ 1.234.567,89 se parte. A partir de xxxLarge, o título das telas usa o formato compacto, que não corta. No RH e no caixa, o identificador completo da carteira aparece abaixo do campo.
 
 Sem auditoria completa de VoiceOver nem teste em aparelho real (limite declarado). O iOS ainda corta, com letra grande, o texto dentro de campos de uma linha e o texto de exemplo da pergunta opcional.
 
