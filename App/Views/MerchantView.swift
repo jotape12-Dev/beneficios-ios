@@ -34,7 +34,7 @@ struct MerchantView: View {
                     WalletIdCheck(id: id, identifier: "merchant.walletFull")
                 }
                 if let help = model.walletIdHelp {
-                    Text(help).font(.footnote).foregroundStyle(.orange)
+                    Text(help).font(.footnote).foregroundStyle(.textWarning)
                         .accessibilityIdentifier("merchant.walletHelp")
                 }
                 TextField("Valor (ex.: 25,50)", text: $model.amountInput)
@@ -43,7 +43,7 @@ struct MerchantView: View {
                     .accessibilityLabel("Valor em reais")
                     .accessibilityIdentifier("merchant.amount")
                 if let help = model.amountHelp {
-                    Text(help).font(.footnote).foregroundStyle(.orange)
+                    Text(help).font(.footnote).foregroundStyle(.textWarning)
                         .accessibilityIdentifier("merchant.amountHelp")
                 }
                 Button {
@@ -175,7 +175,7 @@ private struct MerchantConfirmation: View {
                             .textFieldStyle(.roundedBorder)
                             .accessibilityIdentifier("merchant.code")
                         if let error = item.error {
-                            Text(error).foregroundStyle(.red).accessibilityIdentifier("merchant.confirmError")
+                            Text(error).foregroundStyle(.textNegative).accessibilityIdentifier("merchant.confirmError")
                         }
                         Button("Confirmar compra") {
                             let input = code

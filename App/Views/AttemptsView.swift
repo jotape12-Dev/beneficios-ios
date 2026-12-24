@@ -255,6 +255,29 @@ struct DiagnosisSection: View {
     }
 }
 
+/// Nos tamanhos de acessibilidade, o rótulo e o seletor lado a lado passam da largura da célula e saem cortados.
+/// O rótulo sobe e o botão da data, que não quebra linha, para de crescer no maior tamanho que cabe no iPhone SE.
+private struct PurchaseDatePicker: View {
+    @Binding var date: Date
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Data da compra").accessibilityHidden(true)
+                picker.labelsHidden().dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            }
+        } else {
+            picker
+        }
+    }
+
+    private var picker: some View {
+        DatePicker("Data da compra", selection: $date, in: ...Date(), displayedComponents: .date)
+            .accessibilityIdentifier("diagnosis.date")
+    }
+}
+
 /// Pergunta sem tentativa definida: o serviço pode pedir escolha (NEEDS_SELECTION) ou não achar evidência.
 struct GeneralDiagnosisView: View {
     @State var model: DiagnosisViewModel
@@ -267,8 +290,7 @@ struct GeneralDiagnosisView: View {
                         .keyboardType(.decimalPad)
                         .minimumScaleFactor(MoneyText.minimumScale)
                         .accessibilityIdentifier("diagnosis.amount")
-                    DatePicker("Data da compra", selection: $model.date, in: ...Date(), displayedComponents: .date)
-                        .accessibilityIdentifier("diagnosis.date")
+                    PurchaseDatePicker(date: $model.date)
                 } footer: {
                     Text("Sem valor, a pergunta vale para as tentativas recentes.")
                 }
