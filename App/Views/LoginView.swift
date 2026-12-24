@@ -21,7 +21,7 @@ struct LoginView: View {
                         .accessibilityIdentifier("login.password")
                 }
                 if let notice {
-                    Section { Text(notice).foregroundStyle(.orange) }
+                    Section { Text(notice).foregroundStyle(.textWarning) }
                 }
                 if let error = model.errorMessage {
                     Section { ErrorBanner(message: error, identifier: "login.error") }

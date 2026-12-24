@@ -117,7 +117,7 @@ struct StatementRow: View {
             .wrapsInRow()
         } trailing: { _ in
             MoneyText(cents: entry.valorCentavos, prefix: "\(sign) ")
-                .foregroundStyle(entry.tipo == .debito ? Color.red : Color.green)
+                .foregroundStyle(entry.tipo == .debito ? Color.textNegative : Color.textPositive)
         }
         .accessibilityElement(children: .combine)
     }
@@ -149,7 +149,7 @@ private struct ConfirmationsView: View {
             if loading {
                 ProgressView("Buscando confirmações…")
             } else if let error {
-                Text(error).foregroundStyle(.red)
+                Text(error).foregroundStyle(.textNegative)
             } else if items.isEmpty {
                 Text("Nenhuma compra aguardando confirmação.")
             }

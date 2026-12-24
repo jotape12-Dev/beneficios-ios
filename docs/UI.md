@@ -41,6 +41,10 @@ Limite: se o resultado for incerto e o usuário alterar o valor e depois voltar 
 ## Acessibilidade
 Rótulos em campos e botões, Dynamic Type nativo. Nos tamanhos de acessibilidade, linhas com valor ou botão ao lado do texto ficam empilhadas (`AdaptiveRow`). Valores em dinheiro usam `MoneyText`: uma linha só, que reduz a letra em vez de quebrar ou cortar, até o limite do tipo numérico (`Int64.max` centavos, R$ 92.233.720.368.547.758,07). Por padrão, a API aceita créditos de até R$ 10.000,00 e que não deixem o saldo acima de R$ 100.000,00; um estorno pode passar desse saldo. Dois textos corridos não podem reduzir a letra e ainda partem valores longos: o alerta de estorno e a frase do diagnóstico, que vem do servidor. No iPhone SE, com o maior texto, R$ 123.456,78 cabe inteiro e R$ 1.234.567,89 se parte. A partir de xxxLarge, o título das telas usa o formato compacto, que não corta. No RH e no caixa, o identificador completo da carteira aparece abaixo do campo.
 
+**Cores de texto.** No tema claro, verde, laranja e vermelho do sistema ficam abaixo de 4,5:1 sobre a célula branca (2,22, 2,31 e 3,57). O app usa tons próprios em `TextColors.swift` (5,49, 5,35 e 5,38); no escuro, valem as cores do sistema. Seguem abaixo de 4,5:1 no claro, por serem padrão do sistema: azul de botões e links (3,52), cinza secundário (3,44), texto de exemplo dos campos (1,73) e o vermelho dos botões destrutivos (3,57). Medidas no iOS 26.5.
+
+**Data da compra.** Nos tamanhos de acessibilidade, o rótulo fica acima do seletor, e a letra do seletor para de crescer em `accessibility2`, para caber no iPhone SE.
+
 Sem auditoria completa de VoiceOver nem teste em aparelho real (limite declarado). O iOS ainda corta, com letra grande, o texto dentro de campos de uma linha e o texto de exemplo da pergunta opcional.
 
 ## Estorno

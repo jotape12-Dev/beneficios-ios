@@ -17,7 +17,7 @@ struct HRView: View {
                     WalletIdCheck(id: id, identifier: "hr.walletFull")
                 }
                 if let help = model.walletIdHelp {
-                    Text(help).font(.footnote).foregroundStyle(.orange)
+                    Text(help).font(.footnote).foregroundStyle(.textWarning)
                         .accessibilityIdentifier("hr.walletHelp")
                 }
                 TextField("Valor (ex.: 500,00)", text: $model.amountInput)
@@ -26,7 +26,7 @@ struct HRView: View {
                     .accessibilityLabel("Valor em reais")
                     .accessibilityIdentifier("hr.amount")
                 if let help = model.amountHelp {
-                    Text(help).font(.footnote).foregroundStyle(.orange)
+                    Text(help).font(.footnote).foregroundStyle(.textWarning)
                         .accessibilityIdentifier("hr.amountHelp")
                 }
                 Button {

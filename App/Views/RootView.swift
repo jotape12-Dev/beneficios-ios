@@ -73,7 +73,7 @@ struct ErrorBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(message, systemImage: "exclamationmark.triangle")
-                .foregroundStyle(.red)
+                .foregroundStyle(.textNegative)
                 .accessibilityLabel("Erro: \(message)")
                 .accessibilityIdentifier(identifier)
             if let retryTitle, let retry {
