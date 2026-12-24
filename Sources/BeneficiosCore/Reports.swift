@@ -15,7 +15,11 @@ public struct DeclineReport: Equatable, Sendable {
         let clean = text.precomposedStringWithCompatibilityMapping
             .components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
         guard Self.lengthRange.contains(clean.unicodeScalars.count) else { throw ReportError.invalidLength }
-        guard !SensitiveText.looksSensitive(clean) else { throw ReportError.sensitiveText }
+        // Data comum, seguida ou não de hora, não é sequência de dígitos suspeita. O serviço faz o mesmo.
+        let checked = clean.replacingOccurrences(
+            of: #"(?<![\d./-])(0?[1-9]|[12]\d|3[01])([-./])(0?[1-9]|1[0-2])\2((?:19|20)\d{2})(?![\d/-]|\.\d)"#,
+            with: " , ", options: .regularExpression)
+        guard !SensitiveText.looksSensitive(checked) else { throw ReportError.sensitiveText }
         self.attemptId = attemptId
         self.text = clean
     }

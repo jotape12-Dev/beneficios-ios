@@ -26,7 +26,7 @@ struct ReportView: View {
                 }
             case .alreadyReported:
                 Section {
-                    Label("Você já enviou um relato sobre esta loja hoje. Este não foi guardado.", systemImage: "info.circle")
+                    Label("Você já enviou um relato sobre esta loja hoje. Este envio não criou outro relato.", systemImage: "info.circle")
                         .accessibilityIdentifier("report.already")
                 }
             }

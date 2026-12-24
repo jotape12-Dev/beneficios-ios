@@ -35,6 +35,9 @@ final class ReportsTests: XCTestCase {
         for text in ["Minha senha: gatinho não passou", "Cartão 5555 4444 3333 2222 recusado"] {
             XCTAssertThrowsError(try DeclineReport(attemptId: id, text: text)) { XCTAssertEqual($0 as? ReportError, .sensitiveText) }
         }
+        for text in ["Em 24-12-2026 a compra de R$ 11,01 não passou.", "Em 24/12/2026 14:28 não passou.", "Em 24.12.2026. não passou, nem às 14:28."] {
+            XCTAssertNoThrow(try DeclineReport(attemptId: id, text: text), text)
+        }
         XCTAssertNoThrow(try DeclineReport(attemptId: id, text: String(repeating: "x", count: 500)))
     }
 
