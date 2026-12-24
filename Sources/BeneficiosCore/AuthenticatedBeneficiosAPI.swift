@@ -43,7 +43,7 @@ public final class AuthenticatedBeneficiosAPI: BeneficiosAPI, PurchaseConfirmati
     }
 
     public func reverse(compraId: Int64) async throws -> ReversalReceipt {
-        try await sessions.performOnce(renewingWith: .reversalUnauthorized) { try await self.base.reverse(compraId: compraId) }
+        try await sessions.performOnce(renewingWith: APIError.reversalUnauthorized) { try await self.base.reverse(compraId: compraId) }
     }
 
     public func sales(page: Int, size: Int) async throws -> SalesPage {

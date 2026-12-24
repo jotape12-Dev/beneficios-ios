@@ -133,6 +133,17 @@ struct AttemptDetailView: View {
                     .accessibilityIdentifier("attempt.alternatives")
                 }
             }
+            if let makeReport = model.makeReport {
+                Section {
+                    NavigationLink {
+                        ReportView(model: makeReport())
+                    } label: {
+                        Label("Relatar esta recusa", systemImage: "square.and.pencil")
+                    }
+                    .accessibilityHint("Você revisa o texto antes de enviar")
+                    .accessibilityIdentifier("attempt.report")
+                }
+            }
             if let diagnosis = model.diagnosis {
                 DiagnosisSection(model: diagnosis, decisionDate: model.header?.occurredAt)
             }

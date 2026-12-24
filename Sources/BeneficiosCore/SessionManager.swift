@@ -112,7 +112,7 @@ public final class SessionManager: @unchecked Sendable {
 
     /// Envia no máximo uma vez. Em `sessionExpired`, renova a sessão, não repete e lança `notSent`:
     /// quem decide enviar de novo é o usuário. Renovação rejeitada encerra a sessão.
-    func performOnce<T: Sendable>(renewingWith notSent: APIError, _ operation: @Sendable () async throws -> T) async throws -> T {
+    func performOnce<T: Sendable>(renewingWith notSent: any Error, _ operation: @Sendable () async throws -> T) async throws -> T {
         let (gen, used) = try await prepareRequest()
         do {
             return try await operation()

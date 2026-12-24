@@ -113,7 +113,7 @@ public final class URLSessionDiagnosisAPI: DiagnosisAPI, @unchecked Sendable {
 
     // MARK: transporte
 
-    private func makeRequest(_ method: String, _ path: String, body: [String: Any]? = nil,
+    func makeRequest(_ method: String, _ path: String, body: [String: Any]? = nil,
                              query: [URLQueryItem] = []) throws -> URLRequest {
         var components = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { components.queryItems = query }
@@ -131,7 +131,7 @@ public final class URLSessionDiagnosisAPI: DiagnosisAPI, @unchecked Sendable {
         return request
     }
 
-    private func send(_ request: URLRequest) async throws -> (Data, Int) {
+    func send(_ request: URLRequest) async throws -> (Data, Int) {
         do {
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw DiagnosisError.network }

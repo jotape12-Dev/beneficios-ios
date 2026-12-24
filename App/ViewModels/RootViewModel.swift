@@ -18,16 +18,19 @@ final class RootViewModel {
     private(set) var attempts: AttemptsViewModel?
     private let diagnosisRunner: DiagnosisRunner?
     private let merchantsAPI: (any MerchantsAPI)?
+    private let reportsAPI: (any ReportsAPI)?
     private(set) var merchant: MerchantViewModel?
     private(set) var hr: HRViewModel?
     private var builtFor: UUID?
 
     init(api: any BeneficiosAPI, sessionStore: any SessionStore, now: @escaping () -> Date = Date.init,
          defaults: UserDefaults = .standard, sessionManager: SessionManager? = nil, sessionAPI: (any SessionAPI)? = nil,
-         diagnosis: DiagnosisRunner? = nil, merchants: (any MerchantsAPI)? = nil) {
+         diagnosis: DiagnosisRunner? = nil, merchants: (any MerchantsAPI)? = nil,
+         reports: (any ReportsAPI)? = nil) {
         self.api = api
         self.diagnosisRunner = diagnosis
         self.merchantsAPI = merchants
+        self.reportsAPI = reports
         self.sessionStore = sessionStore
         self.sessionAPI = sessionAPI
         self.sessionManager = sessionManager
@@ -71,7 +74,8 @@ final class RootViewModel {
         }
         #endif
         return .success(RootViewModel(api: api, sessionStore: store, sessionManager: api.sessions, sessionAPI: auth,
-                                      diagnosis: diagnosisAPI.map { DiagnosisRunner(api: $0) }, merchants: intelligence))
+                                      diagnosis: diagnosisAPI.map { DiagnosisRunner(api: $0) }, merchants: intelligence,
+                                      reports: intelligence))
     }
 
     func buildRoleModels() {
@@ -87,6 +91,7 @@ final class RootViewModel {
             collaborator = CollaboratorViewModel(api: api, onSessionExpired: expired)
             if let attemptsAPI = api as? any AttemptsAPI {
                 attempts = AttemptsViewModel(api: attemptsAPI, diagnosis: diagnosisRunner, merchants: merchantsAPI,
+                                             reports: reportsAPI,
                                              onSessionExpired: expired)
             }
         case .estabelecimento: merchant = MerchantViewModel(api: api, onSessionExpired: expired)
