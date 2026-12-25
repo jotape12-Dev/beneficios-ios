@@ -14,7 +14,7 @@ struct AttemptsListView: View {
                 }
             } else if model.hasLoaded && model.items.isEmpty {
                 ContentUnavailableView("Nenhuma tentativa nos últimos 30 dias", systemImage: "cart",
-                                       description: Text("Compras aprovadas, recusadas e pendentes aparecem aqui."))
+                                       description: Text("Compras aprovadas, recusadas e pendentes aparecem aqui.").foregroundStyle(.textSecondary))
                     .accessibilityIdentifier("attempts.empty")
             }
             if let general = model.makeGeneralDiagnosis() {
@@ -50,7 +50,7 @@ struct AttemptsListView: View {
                 .accessibilityIdentifier("attempts.loadMore")
             }
             if let asOf = model.asOf {
-                Text("Atualizado em \(DateFormatting.formatPtBR(asOf))").font(.footnote).foregroundStyle(.secondary)
+                Text("Atualizado em \(DateFormatting.formatPtBR(asOf))").font(.footnote).foregroundStyle(.textSecondary)
                     .accessibilityIdentifier("attempts.asOf")
             }
         }
@@ -76,7 +76,7 @@ struct AttemptRow: View {
             AdaptiveRow(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(AttemptText.merchant(attempt.merchantId)).font(.body)
-                    Text(DateFormatting.formatPtBR(attempt.occurredAt)).font(.caption).foregroundStyle(.secondary)
+                    Text(DateFormatting.formatPtBR(attempt.occurredAt)).font(.caption).foregroundStyle(.textSecondary)
                 }
                 .wrapsInRow()
             } trailing: { side in
@@ -98,24 +98,24 @@ struct AttemptDetailView: View {
         List {
             if let h = model.header {
                 Section {
-                    LabeledContent("Situação", value: AttemptText.status(h.status))
+                    LabeledContent("Situação", value: AttemptText.status(h.status)).readableValue()
                         .accessibilityIdentifier("attempt.status")
-                    LabeledContent("Valor") { MoneyText(cents: h.amountCents) }
+                    LabeledContent("Valor") { MoneyText(cents: h.amountCents) }.readableValue()
                         .accessibilityIdentifier("attempt.amount")
-                    LabeledContent("Local", value: AttemptText.merchant(h.merchantId))
-                    LabeledContent("Quando", value: DateFormatting.formatPtBR(h.occurredAt))
+                    LabeledContent("Local", value: AttemptText.merchant(h.merchantId)).readableValue()
+                    LabeledContent("Quando", value: DateFormatting.formatPtBR(h.occurredAt)).readableValue()
                         .accessibilityIdentifier("attempt.occurredAt")
-                    LabeledContent("Carteira usada", value: CategoryLabel.text(for: h.walletCategory))
-                    LabeledContent("Categoria aceita", value: CategoryLabel.text(for: h.acceptedCategory))
+                    LabeledContent("Carteira usada", value: CategoryLabel.text(for: h.walletCategory)).readableValue()
+                    LabeledContent("Categoria aceita", value: CategoryLabel.text(for: h.acceptedCategory)).readableValue()
                     if let reason = h.reason {
-                        LabeledContent("Motivo registrado", value: AttemptText.reason(reason))
+                        LabeledContent("Motivo registrado", value: AttemptText.reason(reason)).readableValue()
                             .accessibilityIdentifier("attempt.reason")
                     }
                 }
                 if h.status == .pendingConfirmation {
                     Section {
-                        Label("Compra pendente, sem débito. " + DiagnosisText.confirmationInstructions,
-                              systemImage: "clock")
+                        InfoLabel(text: "Compra pendente, sem débito. " + DiagnosisText.confirmationInstructions,
+                                  symbol: "clock")
                             .accessibilityIdentifier("attempt.pendingNotice")
                     }
                 }
@@ -148,14 +148,16 @@ struct AttemptDetailView: View {
                 DiagnosisSection(model: diagnosis, decisionDate: model.header?.occurredAt)
             }
             if let detail = model.detail, !detail.events.isEmpty {
-                Section("Histórico") {
+                Section {
                     ForEach(detail.events.sorted { $0.sequence < $1.sequence }) { event in
                         VStack(alignment: .leading) {
                             Text(AttemptText.event(event.type))
-                            Text(DateFormatting.formatPtBR(event.occurredAt)).font(.caption).foregroundStyle(.secondary)
+                            Text(DateFormatting.formatPtBR(event.occurredAt)).font(.caption).foregroundStyle(.textSecondary)
                         }
                         .accessibilityElement(children: .combine)
                     }
+                } header: {
+                    SectionTitle("Histórico")
                 }
             } else if model.isLoading {
                 ProgressView()
@@ -178,14 +180,14 @@ struct DiagnosisSection: View {
     @State private var showDetails = false
 
     var body: some View {
-        Section("Entender esta compra") {
+        Section {
             switch model.state {
             case .idle, .failed:
                 TextField("Pergunta (opcional)", text: $model.question, axis: .vertical)
                     .lineLimit(1...4)
                     .textInputAutocapitalization(.sentences)
                     .accessibilityIdentifier("diagnosis.question")
-                Text("Não informe códigos, senhas ou números de cartão.").font(.caption).foregroundStyle(.secondary)
+                Text("Não informe códigos, senhas ou números de cartão.").font(.caption).foregroundStyle(.textSecondary)
                 if let error = model.questionError {
                     ErrorBanner(message: error, identifier: "diagnosis.questionError")
                 }
@@ -208,6 +210,8 @@ struct DiagnosisSection: View {
             case .answered(let r):
                 answer(r)
             }
+        } header: {
+            SectionTitle("Entender esta compra")
         }
     }
 
@@ -216,12 +220,13 @@ struct DiagnosisSection: View {
         if let statement = r.statement, !statement.complete { IncompleteStatementNotice() }
         DiagnosisMessage(text: r.message)
             .accessibilityIdentifier("diagnosis.message")
+        OriginLine(response: r).accessibilityIdentifier("diagnosis.origin")
         if let statement = r.statement {
             ForEach(Array(statement.wallets.enumerated()), id: \.offset) { _, wallet in
                 Text(StatementText.wallet(wallet)).font(.headline)
                 StatementMovements(wallet: wallet)
             }
-            Text(StatementText.footer(asOf: r.asOf)).font(.footnote).foregroundStyle(.secondary)
+            Text(StatementText.footer(asOf: r.asOf)).font(.footnote).foregroundStyle(.textSecondary)
         }
         if r.outcome == .needsSelection {
             ForEach(r.candidates) { c in
@@ -239,7 +244,7 @@ struct DiagnosisSection: View {
             }
         }
         if let step = DiagnosisText.nextStep(r.nextAction) {
-            Label(step, systemImage: "arrow.right.circle").accessibilityIdentifier("diagnosis.nextStep")
+            InfoLabel(text: step, symbol: "info.circle").accessibilityIdentifier("diagnosis.nextStep")
         }
         if let draft = r.supportDraft, !model.draftDiscarded {
             VStack(alignment: .leading, spacing: 6) {
@@ -250,23 +255,24 @@ struct DiagnosisSection: View {
                     ShareLink("Compartilhar", item: draft.plainText).accessibilityIdentifier("diagnosis.draft.share")
                     Spacer()
                     Button("Descartar", role: .destructive) { model.discardDraft() }
+                        .tint(.textNegative)
                         .accessibilityIdentifier("diagnosis.draft.discard")
                 }
                 .buttonStyle(.borderless)
             }
         }
         if let decisionDate {
-            LabeledContent("Data da decisão", value: DateFormatting.formatPtBR(decisionDate))
+            LabeledContent("Data da decisão", value: DateFormatting.formatPtBR(decisionDate)).readableValue()
                 .accessibilityIdentifier("diagnosis.decisionDate")
         }
         DisclosureGroup("Detalhes", isExpanded: $showDetails) {
             if let asOf = r.asOf {
-                LabeledContent("Consultado em", value: DateFormatting.formatPtBR(asOf))
+                LabeledContent("Consultado em", value: DateFormatting.formatPtBR(asOf)).readableValue()
             }
             ForEach(Array(r.evidence.enumerated()), id: \.offset) { _, e in
-                LabeledContent("Fonte", value: DiagnosisText.source(e))
+                LabeledContent("Fonte", value: DiagnosisText.source(e)).readableValue()
             }
-            LabeledContent("Referência", value: r.requestId).font(.caption.monospaced())
+            LabeledContent("Referência", value: r.requestId).font(.caption.monospaced()).readableValue()
         }
         .accessibilityIdentifier("diagnosis.details")
         Button("Perguntar de novo") { model.ask() }
@@ -311,15 +317,17 @@ struct GeneralDiagnosisView: View {
                         .accessibilityIdentifier("diagnosis.amount")
                     PurchaseDatePicker(date: $model.date)
                 } footer: {
-                    Text("Sem valor, a pergunta vale para as tentativas recentes.")
+                    Text("Sem valor, a pergunta vale para as tentativas recentes.").foregroundStyle(.textSecondary)
                 }
             }
             if let c = model.selectedCandidate {
-                Section("Tentativa escolhida") {
-                    LabeledContent("Valor") { MoneyText(cents: c.amountCents) }
+                Section {
+                    LabeledContent("Valor") { MoneyText(cents: c.amountCents) }.readableValue()
                         .accessibilityIdentifier("diagnosis.selected.amount")
-                    LabeledContent("Quando", value: DateFormatting.formatPtBR(c.occurredAt))
+                    LabeledContent("Quando", value: DateFormatting.formatPtBR(c.occurredAt)).readableValue()
                         .accessibilityIdentifier("diagnosis.selected.occurredAt")
+                } header: {
+                    SectionTitle("Tentativa escolhida")
                 }
             }
             DiagnosisSection(model: model, decisionDate: model.selectedCandidate?.occurredAt)

@@ -43,3 +43,23 @@ enum StatementText {
         return asOf.map { "Consultado em \(DateFormatting.formatService($0)). \(zone)" } ?? zone
     }
 }
+
+/// Extrato agrupado por dia, no fuso do aparelho, sem reordenar o que o serviço mandou.
+struct StatementDay: Identifiable, Equatable {
+    let id: Date
+    let title: String
+    var entries: [StatementEntry]
+
+    static func group(_ entries: [StatementEntry], calendar: Calendar = .current) -> [StatementDay] {
+        var days: [StatementDay] = []
+        for entry in entries {
+            let day = calendar.startOfDay(for: entry.criadoEm)
+            if days.last?.id == day { days[days.count - 1].entries.append(entry) }
+            else {
+                days.append(StatementDay(id: day, title: DateFormatting.formatDay(entry.criadoEm, timeZone: calendar.timeZone),
+                                         entries: [entry]))
+            }
+        }
+        return days
+    }
+}

@@ -9,6 +9,15 @@ enum DateFormatting {
         return formatter
     }()
 
+    static func formatTime(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: Locale(identifier: "pt_BR")))
+    }
+
+    static func formatDay(_ date: Date, timeZone: TimeZone = .current) -> String {
+        date.formatted(Date.FormatStyle(locale: Locale(identifier: "pt_BR"), timeZone: timeZone)
+            .day(.twoDigits).month(.twoDigits).year())
+    }
+
     private static func makeFormatter() -> DateFormatter {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "pt_BR")

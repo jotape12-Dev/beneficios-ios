@@ -64,7 +64,7 @@ struct SalesHistoryView: View {
             VStack(alignment: .leading, spacing: 2) {
                 MoneyText(cents: sale.valorCentavos).font(.body.monospacedDigit())
                 Text("#\(String(sale.id)) · \(DateFormatting.formatPtBR(sale.criadoEm))")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.textSecondary)
                     .wrapsInRow()
                 if sale.estornada {
                     Text(sale.estornadaEm.map { "Estornada em \(DateFormatting.formatPtBR($0))" } ?? "Estornada")

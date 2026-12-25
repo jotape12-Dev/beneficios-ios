@@ -6,11 +6,13 @@ struct ReportView: View {
 
     var body: some View {
         List {
-            Section("Compra recusada") {
-                LabeledContent("Valor") { MoneyText(cents: model.header.amountCents) }
-                LabeledContent("Local", value: AttemptText.merchant(model.header.merchantId))
-                LabeledContent("Quando", value: DateFormatting.formatPtBR(model.header.occurredAt))
-                LabeledContent("Motivo registrado", value: AttemptText.reason(.categoryMismatch))
+            Section {
+                LabeledContent("Valor") { MoneyText(cents: model.header.amountCents) }.readableValue()
+                LabeledContent("Local", value: AttemptText.merchant(model.header.merchantId)).readableValue()
+                LabeledContent("Quando", value: DateFormatting.formatPtBR(model.header.occurredAt)).readableValue()
+                LabeledContent("Motivo registrado", value: AttemptText.reason(.categoryMismatch)).readableValue()
+            } header: {
+                SectionTitle("Compra recusada")
             }
             switch model.state {
             case .editing: editing
@@ -18,15 +20,15 @@ struct ReportView: View {
             case .sending(let report): review(report, sending: true)
             case .sent(let deleteAfter):
                 Section {
-                    Label("Relato enviado. Fica guardado até \(ReportText.day(deleteAfter)).",
-                          systemImage: "checkmark.circle")
+                    InfoLabel(text: "Relato enviado. Fica guardado até \(ReportText.day(deleteAfter)).",
+                              symbol: "checkmark.circle")
                         .accessibilityIdentifier("report.sent")
                     Text("O relato não muda o resultado da compra. A equipe ainda precisa verificar o cadastro da loja.")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(.textSecondary)
                 }
             case .alreadyReported:
                 Section {
-                    Label("Você já enviou um relato sobre esta loja hoje. Este envio não criou outro relato.", systemImage: "info.circle")
+                    InfoLabel(text: "Você já enviou um relato sobre esta loja hoje. Este envio não criou outro relato.", symbol: "info.circle")
                         .accessibilityIdentifier("report.already")
                 }
             }
@@ -45,9 +47,10 @@ struct ReportView: View {
             Button("Revisar relato") { model.review() }
                 .accessibilityIdentifier("report.review")
         } header: {
-            Text("Seu relato")
+            SectionTitle("Seu relato")
         } footer: {
             Text("Não informe códigos, senhas, documentos ou números de cartão. Nada é enviado antes da revisão.")
+                .foregroundStyle(.textSecondary)
         }
     }
 
@@ -67,9 +70,9 @@ struct ReportView: View {
                     .accessibilityIdentifier("report.edit")
             }
         } header: {
-            Text(model.isClosed ? "Relato não enviado" : "Revise antes de enviar")
+            SectionTitle(model.isClosed ? "Relato não enviado" : "Revise antes de enviar")
         } footer: {
-            if !model.isClosed { Text(ReportText.whatIsKept).accessibilityIdentifier("report.kept") }
+            if !model.isClosed { Text(ReportText.whatIsKept).foregroundStyle(.textSecondary).accessibilityIdentifier("report.kept") }
         }
     }
 }

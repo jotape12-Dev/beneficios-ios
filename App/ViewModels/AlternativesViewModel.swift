@@ -180,6 +180,16 @@ enum MerchantText {
         }
     }
 
+    static func count(_ n: Int) -> String {
+        n == 1 ? "1 estabelecimento" : "\(n) estabelecimentos"
+    }
+
+    /// Frase única quando TODAS as lojas estão sem dados suficientes; nil caso contrário.
+    static func sharedInsufficientLabel(_ items: [NearbyMerchant]) -> String? {
+        guard items.count > 1, items.allSatisfy({ $0.status == .insufficientData }), let first = items.first else { return nil }
+        return "Em todos: \(first.statusLabel)."
+    }
+
     static func distance(_ m: Int?) -> String? {
         guard let m else { return nil }
         // O serviço arredonda para a faixa de 500 m MAIS PRÓXIMA: é aproximação, não limite superior.

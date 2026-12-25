@@ -62,7 +62,7 @@ struct WalletIdCheck: View {
     let identifier: String
 
     var body: some View {
-        Text(id).font(.footnote.monospaced()).foregroundStyle(.secondary)
+        Text(id).font(.footnote.monospaced()).foregroundStyle(.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel("Identificador completo: \(id)")
             .accessibilityIdentifier(identifier)

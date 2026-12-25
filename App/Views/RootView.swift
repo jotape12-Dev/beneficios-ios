@@ -22,6 +22,7 @@ struct RootView: View {
                 LoginView(model: root.login, notice: root.app.sessionNotice)
             }
         }
+        .tint(.action)
         .task(id: root.app.session?.accessToken) {
             _ = root.app.validateActiveSession()
         }
