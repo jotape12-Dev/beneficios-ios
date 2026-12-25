@@ -36,7 +36,7 @@ Quando a recusa foi por categoria e tem até 3 dias, o colaborador também pode 
 |---|---|
 | <img src="docs/evidence/m7/recusa-claro-padrao.png" alt="Tentativa recusada por saldo insuficiente, com a explicação do diagnóstico" width="300"> | <img src="docs/evidence/m7/alternativas-claro-padrao.png" alt="Lista de estabelecimentos fictícios que aceitam a categoria no bairro" width="300"> |
 
-Capturas do simulador com dados fictícios. O diagnóstico depende da [API com evidência de tentativas](https://github.com/jotape12-Dev/beneficios-api) e do serviço [Benefits Intelligence](https://github.com/jotape12-Dev/benefits-intelligence), que roda localmente (`DIAGNOSIS_BASE_URL` em `Config/Debug.xcconfig`, padrão `http://localhost:18000`). A instância pública de demonstração da API foi atualizada em 21/12/2026 e já expõe a evidência de tentativas; o diagnóstico em si continua exigindo o Benefits Intelligence local. As limitações e os resultados medidos estão no README do Benefits Intelligence.
+Capturas do simulador com dados fictícios. O diagnóstico depende da [API com evidência de tentativas](https://github.com/jotape12-Dev/beneficios-api) e do serviço [Benefits Intelligence](https://github.com/jotape12-Dev/benefits-intelligence), que roda localmente (`DIAGNOSIS_BASE_URL` em `Config/Debug.xcconfig`, padrão `http://localhost:18000`). A instância pública de demonstração da API foi atualizada em 25/12/2026 para a API `f185f8f` (migração `V10`) e expõe a evidência de tentativas; o diagnóstico em si continua exigindo o Benefits Intelligence local. As limitações e os resultados medidos estão no README do Benefits Intelligence.
 
 ## Por que meu saldo mudou?
 
@@ -162,7 +162,7 @@ GitHub Actions, runner `macos-26`, Xcode 26.6, XcodeGen 2.49.1 (zip verificado p
 - Se a resposta de um estorno se perder, o app não reenvia. O caixa deve atualizar o histórico para saber se ele foi feito.
 - Se o resultado de uma compra for incerto (ex.: 503) e o usuário **mudar o valor e depois voltar ao original**, a chave é nova e pode haver compra duplicada real.
 - Se `reset()` (logout/401) ocorrer com uma compra em voo, o resultado desse envio é descartado (`superseded`): **a compra pode ter sido efetivada no servidor** sem aparecer no histórico da sessão.
-- **Crédito e versão da API**: o app só evita o crédito em dobro com uma API que tenha a migração `V10` (`beneficios-api#14`). Uma API anterior ignora a chave, e **Tentar novamente** pode creditar duas vezes, embora a tela diga que não. A instância pública está nesse caso. No sentido inverso, um app anterior a esta versão não consegue creditar na API nova (`400`).
+- **Crédito e versão da API**: o app só evita o crédito em dobro com uma API que tenha a migração `V10` (`beneficios-api#14`). Uma API anterior ignora a chave, e **Tentar novamente** pode creditar duas vezes, embora a tela diga que não. No sentido inverso, um app anterior a esta versão não consegue creditar na API nova (`400`).
 - **App fechado ou sessão encerrada com crédito incerto**: a chave fica só na memória e se perde. O crédito pode ter sido feito, e ao reabrir o app não há aviso nem proteção: creditar de novo é outro lançamento, sem estorno. O RH não tem extrato no app; peça ao colaborador que confira o dele antes.
 - O app não distingue um replay idempotente da primeira execução (a resposta é idêntica).
 - Sem QR/scanner; sem teste em dispositivo real; sem auditoria completa de VoiceOver (só rótulos básicos).

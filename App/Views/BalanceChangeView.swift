@@ -13,11 +13,13 @@ struct BalanceChangeView: View {
                 Section {
                     if !statement.complete { IncompleteStatementNotice() }
                     DiagnosisMessage(text: response.message).accessibilityIdentifier("balanceChange.message")
+                    OriginLine(response: response).accessibilityIdentifier("balanceChange.origin")
                 } footer: {
-                    Text(StatementText.footer(asOf: response.asOf)).accessibilityIdentifier("balanceChange.footer")
+                    Text(StatementText.footer(asOf: response.asOf)).foregroundStyle(.textSecondary)
+                        .accessibilityIdentifier("balanceChange.footer")
                 }
                 ForEach(Array(statement.wallets.enumerated()), id: \.offset) { _, wallet in
-                    Section(StatementText.wallet(wallet)) { StatementMovements(wallet: wallet) }
+                    Section { StatementMovements(wallet: wallet) } header: { SectionTitle(StatementText.wallet(wallet)) }
                 }
                 askAgain
             case .unanswered(let message):
@@ -40,6 +42,15 @@ struct BalanceChangeView: View {
     private var askAgain: some View {
         Button("Consultar de novo") { Task { await model.ask() } }
             .accessibilityIdentifier("balanceChange.askAgain")
+    }
+}
+
+/// De onde veio a resposta: regras, simulação ou modelo.
+struct OriginLine: View {
+    let response: DiagnosisResponse
+    var body: some View {
+        Text(DiagnosisText.origin(mode: response.mode, stages: response.realModelStages))
+            .font(.footnote).foregroundStyle(.textSecondary)
     }
 }
 
@@ -78,14 +89,14 @@ struct StatementMovements: View {
 
     var body: some View {
         if wallet.movements.isEmpty {
-            Text("Sem movimentos no período.").foregroundStyle(.secondary)
+            Text("Sem movimentos no período.").foregroundStyle(.textSecondary)
         }
         ForEach(wallet.movements) { movement in
             AdaptiveRow {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(StatementText.kind(movement.kind))
                     ForEach(StatementText.details(movement), id: \.self) {
-                        Text($0).font(.caption).foregroundStyle(.secondary)
+                        Text($0).font(.caption).foregroundStyle(.textSecondary)
                     }
                 }
                 .wrapsInRow()

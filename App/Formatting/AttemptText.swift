@@ -57,6 +57,11 @@ enum AttemptText {
         "Estabelecimento \(id.uuidString.lowercased().suffix(4))"
     }
 
+    /// Para listas: final do identificador. Conferência e detalhe mostram o completo.
+    static func shortId(_ id: UUID) -> String {
+        "…\(id.uuidString.lowercased().suffix(4))"
+    }
+
     /// Frase acessível da linha: "Recusada, R$ 82,00, Estabelecimento 0002, 15/12/2026 18:51".
     static func rowAccessibility(_ a: AttemptSummary) -> String {
         [status(a.status), Money.format(cents: a.amountCents), merchant(a.merchantId),
@@ -65,6 +70,26 @@ enum AttemptText {
 }
 
 enum DiagnosisText {
+    static let unknownOrigin = "Origem não identificada"
+
+    /// Linha de origem, só a partir de `mode` e `realModelStages`. Combinação desconhecida ou contraditória
+    /// nunca vira "regras".
+    static func origin(mode: DiagnosisMode, stages: [String]) -> String {
+        if case .unrecognized = mode { return unknownOrigin }
+        if stages.isEmpty {
+            switch mode {
+            case .rules: return "Resposta por regras, sem modelo"
+            case .replay: return "Resposta de simulação, sem modelo"
+            case .live, .unrecognized: return unknownOrigin
+            }
+        }
+        let names = ["intent": "intenção", "explanation": "explicação",
+                     "embedding": "busca por semelhança", "retrieval": "busca de trechos"]
+        let used = stages.compactMap { names[$0] }
+        guard mode != .rules, used.count == stages.count else { return unknownOrigin }
+        return "Modelo local usado para: \(used.joined(separator: ", "))"
+    }
+
     static let confirmationInstructions = "Abra Minha carteira → Confirmações. Confira o valor e a referência e informe o código apenas ao estabelecimento."
 
     static func nextStep(_ a: DiagnosisAction) -> String? {

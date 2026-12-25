@@ -44,6 +44,7 @@ struct AlternativesView: View {
                 if let error = model.neighborhoodError { ErrorBanner(message: error, identifier: "alternatives.neighborhoodError") }
             } footer: {
                 Text("Mostrando estabelecimentos que aceitam \(CategoryLabel.text(for: model.category)).")
+                    .foregroundStyle(.textSecondary)
             }
 
             switch model.state {
@@ -54,11 +55,11 @@ struct AlternativesView: View {
             case .loading:
                 ProgressView("Buscando estabelecimentos…").accessibilityIdentifier("alternatives.loading")
             case .locationDenied:
-                Label("Sem permissão de localização. Busque por bairro acima ou permita o acesso nos Ajustes.",
-                      systemImage: "location.slash")
+                InfoLabel(text: "Sem permissão de localização. Busque por bairro acima ou permita o acesso nos Ajustes.",
+                          symbol: "location.slash")
                     .accessibilityIdentifier("alternatives.denied")
             case .locationUnavailable:
-                Label("Não foi possível obter a localização agora. Busque por bairro.", systemImage: "location.slash")
+                InfoLabel(text: "Não foi possível obter a localização agora. Busque por bairro.", symbol: "location.slash")
                     .accessibilityIdentifier("alternatives.locationUnavailable")
             case .failed(let message):
                 ErrorBanner(message: message, identifier: "alternatives.error")
@@ -75,14 +76,24 @@ struct AlternativesView: View {
                 Section {
                     if result.items.isEmpty {
                         ContentUnavailableView("Nenhum estabelecimento encontrado", systemImage: "mappin.slash",
-                                               description: Text("Tente outro bairro ou um raio maior."))
+                                               description: Text("Tente outro bairro ou um raio maior.").foregroundStyle(.textSecondary))
                             .accessibilityIdentifier("alternatives.empty")
                     }
+                    let shared = MerchantText.sharedInsufficientLabel(result.items)
+                    if !result.items.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(MerchantText.count(result.items.count)).font(.headline)
+                            if let shared { InfoLabel(text: shared, symbol: "questionmark.circle") }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("alternatives.summary")
+                    }
                     ForEach(result.items) { m in
-                        MerchantRow(merchant: m).accessibilityIdentifier("alternatives.row.\(m.merchantId)")
+                        MerchantRow(merchant: m, showsStatus: shared == nil)
+                            .accessibilityIdentifier("alternatives.row.\(m.merchantId)")
                     }
                 } footer: {
-                    Text(result.notice).accessibilityIdentifier("alternatives.notice")
+                    Text(result.notice).foregroundStyle(.textSecondary).accessibilityIdentifier("alternatives.notice")
                 }
             }
         }
@@ -93,14 +104,18 @@ struct AlternativesView: View {
 
 struct MerchantRow: View {
     let merchant: NearbyMerchant
+    /// Falso quando o estado é o mesmo em todas e já foi dito no topo. O rótulo de acessibilidade o mantém.
+    var showsStatus = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(merchant.name).font(.body.weight(.semibold))
             Text([merchant.neighborhood, MerchantText.distance(merchant.approximateDistanceM)]
                 .compactMap { $0 }.joined(separator: " · "))
-            .font(.callout).foregroundStyle(.secondary)
-            Label(merchant.statusLabel, systemImage: MerchantText.symbol(merchant.status)).font(.caption)
+            .font(.callout).foregroundStyle(.textSecondary)
+            if showsStatus {
+                InfoLabel(text: merchant.statusLabel, symbol: MerchantText.symbol(merchant.status)).font(.caption)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(MerchantText.accessibility(merchant))

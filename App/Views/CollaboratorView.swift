@@ -24,7 +24,7 @@ struct CollaboratorView: View {
                     .accessibilityIdentifier("collaborator.attempts")
                 }
             }
-            Section("Saldos") {
+            Section {
                 if model.isLoadingBalances && model.balances.isEmpty {
                     ProgressView("Carregando saldos…")
                 } else if let error = model.balancesError {
@@ -32,7 +32,7 @@ struct CollaboratorView: View {
                         Task { await model.loadBalances() }
                     }
                 } else if model.balances.isEmpty {
-                    Text("Nenhuma carteira encontrada.").foregroundStyle(.secondary)
+                    Text("Nenhuma carteira encontrada.").foregroundStyle(.textSecondary)
                 }
                 ForEach(model.balances) { wallet in
                     VStack(alignment: .leading, spacing: 4) {
@@ -42,16 +42,18 @@ struct CollaboratorView: View {
                             .accessibilityLabel("Saldo \(Money.format(cents: wallet.saldoCentavos))")
                             .accessibilityIdentifier("collaborator.balance.\(wallet.categoria)")
                         HStack {
-                            Text(wallet.carteiraId.lowercasedString)
-                                .font(.caption.monospaced())
-                                .fixedSize(horizontal: false, vertical: true)
-                                .textSelection(.enabled)
+                            Text(AttemptText.shortId(wallet.carteiraId))
+                                .font(.footnote.monospaced())
+                                .foregroundStyle(.textSecondary)
+                                .accessibilityLabel("Identificador da carteira, final \(wallet.carteiraId.lowercasedString.suffix(4))")
                                 .accessibilityIdentifier("collaborator.walletId.\(wallet.categoria)")
                             Spacer()
                             Button {
                                 model.copyWalletId(wallet.carteiraId)
                             } label: {
                                 Image(systemName: model.copiedWalletId == wallet.carteiraId ? "checkmark" : "doc.on.doc")
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.borderless)
                             .accessibilityLabel("Copiar identificador da carteira \(CategoryLabel.text(for: wallet.categoria))")
@@ -59,6 +61,8 @@ struct CollaboratorView: View {
                         }
                     }
                 }
+            } header: {
+                SectionTitle("Saldos")
             }
             if let balanceChange = attempts?.makeBalanceChange() {
                 Section {
@@ -71,20 +75,46 @@ struct CollaboratorView: View {
                     .accessibilityIdentifier("collaborator.balanceChange")
                 }
             }
-            Section("Extrato") {
-                if model.isLoadingStatement && model.entries.isEmpty {
+            statement
+        }
+        .screenTitle("Minha carteira")
+        .refreshable { await model.loadInitial() }
+        .task { await model.loadInitial() }
+    }
+
+    /// Um bloco por dia, na ordem do serviço. O título "Extrato" abre o primeiro.
+    @ViewBuilder private var statement: some View {
+        let days = StatementDay.group(model.entries)
+        if days.isEmpty {
+            Section {
+                if model.isLoadingStatement {
                     ProgressView("Carregando extrato…")
                 } else if let error = model.statementError {
-                    ErrorBanner(message: error, retryTitle: "Tentar novamente", identifier: "collaborator.statementError") {
-                        Task { await model.loadStatementFirstPage() }
-                    }
-                } else if model.entries.isEmpty {
-                    Text("Sem movimentações.").foregroundStyle(.secondary)
+                    statementError(error)
+                } else {
+                    Text("Sem movimentações.").foregroundStyle(.textSecondary)
                 }
-                ForEach(model.entries) { entry in
-                    StatementRow(entry: entry)
+            } header: {
+                SectionTitle("Extrato")
+            }
+        }
+        ForEach(days) { day in
+            let isFirst = day.id == days.first?.id
+            Section {
+                if isFirst, let error = model.statementError { statementError(error) }
+                ForEach(day.entries) { entry in
+                    StatementRow(entry: entry, wallet: walletName(entry.carteiraId))
                         .accessibilityIdentifier("collaborator.statement.\(entry.id)")
                 }
+            } header: {
+                VStack(alignment: .leading, spacing: 4) {
+                    if isFirst { SectionTitle("Extrato") }
+                    SectionTitle(day.title)
+                }
+            }
+        }
+        if model.loadMoreError != nil || model.hasMorePages {
+            Section {
                 if let error = model.loadMoreError {
                     ErrorBanner(message: error, retryTitle: "Tentar novamente", identifier: "collaborator.loadMoreError") {
                         Task { await model.loadNextPage() }
@@ -101,14 +131,23 @@ struct CollaboratorView: View {
                 }
             }
         }
-        .screenTitle("Minha carteira")
-        .refreshable { await model.loadInitial() }
-        .task { await model.loadInitial() }
+    }
+
+    private func statementError(_ error: String) -> some View {
+        ErrorBanner(message: error, retryTitle: "Tentar novamente", identifier: "collaborator.statementError") {
+            Task { await model.loadStatementFirstPage() }
+        }
+    }
+
+    private func walletName(_ id: UUID) -> String {
+        model.balances.first { $0.carteiraId == id }.map { CategoryLabel.text(for: $0.categoria) }
+            ?? "Carteira \(AttemptText.shortId(id))"
     }
 }
 
 struct StatementRow: View {
     let entry: StatementEntry
+    let wallet: String
 
     private var title: String {
         switch entry.tipo {
@@ -123,7 +162,7 @@ struct StatementRow: View {
         AdaptiveRow {
             VStack(alignment: .leading) {
                 Text(title).font(.body)
-                Text(DateFormatting.formatPtBR(entry.criadoEm)).font(.caption).foregroundStyle(.secondary)
+                Text("\(wallet) · \(DateFormatting.formatTime(entry.criadoEm))").font(.caption).foregroundStyle(.textSecondary)
             }
             .wrapsInRow()
         } trailing: { _ in
@@ -160,13 +199,19 @@ private struct ConfirmationsView: View {
             if loading {
                 ProgressView("Buscando confirmações…")
             } else if let error {
-                Text(error).foregroundStyle(.textNegative)
+                // Repetir é seguro: é só consulta.
+                ErrorBanner(message: error, retryTitle: "Tentar novamente", identifier: "confirmations.error") {
+                    generation += 1
+                }
             } else if items.isEmpty {
-                Text("Nenhuma compra aguardando confirmação.")
+                ContentUnavailableView("Nenhuma compra aguardando confirmação", systemImage: "lock.shield",
+                                       description: Text("Compras que pedem código aparecem aqui até o prazo acabar.")
+                                           .foregroundStyle(.textSecondary))
+                    .accessibilityIdentifier("confirmations.empty")
             }
             if phase == .active {
                 ForEach(items) { item in
-                    Section(CategoryLabel.text(for: item.categoria)) {
+                    Section {
                         MoneyText(cents: item.valorCentavos).font(.title2.bold())
                         Text("Referência \(item.id.lowercasedString)").font(.footnote.monospaced())
                         Text("Expira às \(item.expiraEm.formatted(date: .omitted, time: .standard))")
@@ -179,10 +224,12 @@ private struct ConfirmationsView: View {
                             revealed = revealed == item.id ? nil : item.id
                         }
                         .accessibilityIdentifier("confirmation.reveal")
+                    } header: {
+                        SectionTitle(CategoryLabel.text(for: item.categoria))
                     }
                 }
             }
-            Button("Atualizar") { generation += 1 }.disabled(loading)
+            if error == nil { Button("Atualizar") { generation += 1 }.disabled(loading) }
         }
         .screenTitle("Confirmações")
         .task(id: generation) {

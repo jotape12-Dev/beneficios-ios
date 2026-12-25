@@ -16,7 +16,7 @@ struct MerchantView: View {
 
     var body: some View {
         Form {
-            Section("Nova compra") {
+            Section {
                 walletLayout {
                     TextField("ID da carteira (UUID)", text: $model.walletIdInput)
                         .textInputAutocapitalization(.never)
@@ -55,6 +55,8 @@ struct MerchantView: View {
                 }
                 .disabled(!model.canSubmitPurchase)
                 .accessibilityIdentifier("merchant.submit")
+            } header: {
+                SectionTitle("Nova compra")
             }
             if let error = model.purchaseError {
                 Section { ErrorBanner(message: error, identifier: "merchant.purchaseError") }
@@ -63,13 +65,15 @@ struct MerchantView: View {
                 MerchantConfirmation(model: model, item: item)
             }
             if let receipt = model.lastPurchaseReceipt {
-                Section("Compra registrada") {
+                Section {
                     VStack(alignment: .leading) {
                         Text("Lançamento \(receipt.lancamentoId)")
                         MoneyText(cents: receipt.valorCentavos)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("merchant.receipt")
+                } header: {
+                    SectionTitle("Compra registrada")
                 }
             }
             if let sales = model.sales {
@@ -82,21 +86,21 @@ struct MerchantView: View {
                     .accessibilityIdentifier("merchant.sales")
                 }
             }
-            Section("Compras desta sessão") {
+            Section {
                 if model.sessionHistory.isEmpty {
                     Text("Nenhuma compra nesta sessão.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(.textSecondary)
                 }
                 ForEach(model.sessionHistory) { item in
                     AdaptiveRow {
                         VStack(alignment: .leading) {
                             MoneyText(cents: item.valorCentavos, prefix: "#\(item.lancamentoId) · ")
-                            Text(item.carteiraId.lowercasedString).font(.caption2.monospaced()).foregroundStyle(.secondary)
+                            Text("Carteira \(AttemptText.shortId(item.carteiraId))").font(.caption).foregroundStyle(.textSecondary)
                                 .wrapsInRow()
                         }
                     } trailing: { _ in
                         if item.estornada {
-                            Text("Estornada").foregroundStyle(.secondary)
+                            Text("Estornada").foregroundStyle(.textSecondary)
                                 .accessibilityIdentifier("merchant.history.reversed.\(item.lancamentoId)")
                         } else {
                             Button("Estornar") {
@@ -109,8 +113,10 @@ struct MerchantView: View {
                         }
                     }
                 }
+            } header: {
+                SectionTitle("Compras desta sessão")
             }
-            Section("Estornar por ID") {
+            Section {
                 TextField("ID da compra", text: $model.manualReversalIdInput)
                     .keyboardType(.numberPad)
                     .accessibilityLabel("Identificador da compra")
@@ -121,14 +127,18 @@ struct MerchantView: View {
                 }
                     .disabled(model.parsedManualReversalId == nil || model.isReversing)
                     .accessibilityIdentifier("merchant.manual.submit")
+            } header: {
+                SectionTitle("Estornar por ID")
             }
             if let error = model.reversalError {
                 Section { ErrorBanner(message: error, identifier: "merchant.reversalError") }
             }
             if let r = model.lastReversalReceipt {
-                Section("Estorno realizado") {
+                Section {
                     Text("Estorno \(r.estornoId) da compra \(r.compraId)")
                     MoneyText(cents: r.valorCentavos)
+                } header: {
+                    SectionTitle("Estorno realizado")
                 }
             }
         }
@@ -157,7 +167,7 @@ private struct MerchantConfirmation: View {
     @State private var code = ""
 
     var body: some View {
-        Section("Aguardando confirmação") {
+        Section {
             MoneyText(cents: item.cents).font(.headline)
                 .accessibilityIdentifier("merchant.pendingAmount")
             Text("Referência \(item.id.lowercasedString)").font(.footnote.monospaced())
@@ -169,7 +179,7 @@ private struct MerchantConfirmation: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Peça ao colaborador que abra Minha carteira → Confirmações e confira o valor e a referência. Digite aqui o código informado.")
                         Text("Expira às \(item.purchase.expiraEm.formatted(date: .omitted, time: .standard))")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.textSecondary)
                         SecureField("Código de 6 dígitos", text: $code)
                             .keyboardType(.numberPad)
                             .textFieldStyle(.roundedBorder)
@@ -189,6 +199,8 @@ private struct MerchantConfirmation: View {
                     }
                 }
             }
+        } header: {
+            SectionTitle("Aguardando confirmação")
         }
         .onChange(of: phase) { _, value in if value != .active { code = "" } }
     }

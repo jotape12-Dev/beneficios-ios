@@ -236,12 +236,22 @@ final class DiagnosisViewModel {
     private var task: Task<Void, Never>?
 
     var question = ""
-    private(set) var state: State = .idle
+    private(set) var state: State = .idle {
+        didSet {
+            switch state {
+            case .answered(let r): Announcer.post(r.message)
+            case .failed(let message, _): Announcer.post("Erro: \(message)")
+            case .idle, .checking: break
+            }
+        }
+    }
     /// Avisa o detalhe para trocar o foco quando o colaborador escolhe outro candidato.
     var onSelectAttempt: ((UUID) -> Void)?
     /// Rascunho de atendimento visível até o colaborador descartá-lo. Nunca é enviado automaticamente.
     private(set) var draftDiscarded = false
-    private(set) var questionError: String?
+    private(set) var questionError: String? {
+        didSet { if let questionError { Announcer.post("Erro: \(questionError)") } }
+    }
 
     /// Pergunta livre: valor (texto pt-BR) e data opcionais viram `filters` (data no fuso do serviço).
     /// Editar valor/data descarta a escolha anterior: a próxima pergunta volta a usar (e validar) os filtros.

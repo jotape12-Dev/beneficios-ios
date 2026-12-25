@@ -6,7 +6,7 @@ struct HRView: View {
 
     var body: some View {
         Form {
-            Section("Creditar carteira") {
+            Section {
                 TextField("ID da carteira (UUID)", text: $model.walletIdInput)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -38,12 +38,14 @@ struct HRView: View {
                 }
                 .disabled(!model.canSubmit)
                 .accessibilityIdentifier("hr.submit")
+            } header: {
+                SectionTitle("Creditar carteira")
             }
             if let error = model.errorMessage {
                 Section { ErrorBanner(message: error, identifier: "hr.error") }
             }
             if let receipt = model.lastReceipt {
-                Section("Crédito realizado") {
+                Section {
                     VStack(alignment: .leading) {
                         Text("Lançamento \(receipt.lancamentoId)")
                         MoneyText(cents: receipt.valorCentavos)
@@ -51,6 +53,8 @@ struct HRView: View {
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("hr.receipt")
+                } header: {
+                    SectionTitle("Crédito realizado")
                 }
             }
         }

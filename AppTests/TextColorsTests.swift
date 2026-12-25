@@ -14,16 +14,29 @@ final class TextColorsTests: XCTestCase {
         return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
     }
 
+    private func contrast(_ a: Double, _ b: Double) -> Double { (max(a, b) + 0.05) / (min(a, b) + 0.05) }
+
     func testTextColorsReachMinimumContrastAndKeepDarkSystemColors() {
-        let colors: [(UIColor, UIColor)] = [(.textPositive, .systemGreen), (.textWarning, .systemOrange), (.textNegative, .systemRed)]
+        let colors: [(UIColor, UIColor)] = [(.textPositive, .systemGreen), (.textWarning, .systemOrange),
+                                            (.textNegative, .systemRed), (.action, .systemBlue)]
         for style in [UIUserInterfaceStyle.light, .dark] {
             let traits = UITraitCollection(userInterfaceStyle: style)
             let cell = luminance(components(.secondarySystemGroupedBackground, traits))
+            let screen = luminance(components(.systemGroupedBackground, traits))
             for (color, system) in colors {
                 let text = luminance(components(color, traits))
-                XCTAssertGreaterThanOrEqual((max(text, cell) + 0.05) / (min(text, cell) + 0.05), 4.5)
+                XCTAssertGreaterThanOrEqual(contrast(text, cell), 4.5)
                 if style == .dark { XCTAssertEqual(components(color, traits), components(system, traits)) }
+                else { XCTAssertGreaterThanOrEqual(contrast(text, screen), 4.5) }
             }
         }
+        // Só no claro: no escuro o secundário é o do sistema (translúcido).
+        let light = UITraitCollection(userInterfaceStyle: .light)
+        let secondary = luminance(components(.textSecondary, light))
+        for background in [UIColor.secondarySystemGroupedBackground, .systemGroupedBackground] {
+            XCTAssertGreaterThanOrEqual(contrast(secondary, luminance(components(background, light))), 4.5)
+        }
+        // Texto branco do botão preenchido.
+        XCTAssertGreaterThanOrEqual(contrast(1, luminance(components(.action, light))), 4.5)
     }
 }

@@ -38,7 +38,7 @@ struct LoginView: View {
                 }
                 Section {
                     Text("App de estudo com dados fictícios. Não é produção.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(.textSecondary)
                 }
             }
             .navigationTitle("Benefícios")

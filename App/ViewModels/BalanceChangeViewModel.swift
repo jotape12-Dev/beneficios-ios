@@ -19,7 +19,17 @@ final class BalanceChangeViewModel {
 
     private let runner: DiagnosisRunner
     private let onSessionExpired: () -> Void
-    private(set) var state: State = .idle
+    private(set) var state: State = .idle {
+        didSet {
+            switch state {
+            case .answered(let response, _): Announcer.post(response.message)
+            case .unanswered(let message): Announcer.post(message)
+            case .unsupported: Announcer.post(StatementText.unsupported)
+            case .failed(let message, _): Announcer.post("Erro: \(message)")
+            case .idle, .checking: break
+            }
+        }
+    }
 
     init(runner: DiagnosisRunner, onSessionExpired: @escaping () -> Void) {
         self.runner = runner
