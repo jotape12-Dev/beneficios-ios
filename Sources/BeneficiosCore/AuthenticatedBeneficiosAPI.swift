@@ -5,7 +5,7 @@ import Foundation
 /// `SessionManager.accessToken` no `tokenProvider`, para a repetição sair com o token renovado.
 ///
 /// - `login` passa direto (não há sessão a renovar).
-/// - `purchase` repetida após 401 reutiliza a MESMA Idempotency-Key: o 401 do filtro acontece antes do domínio,
+/// - `purchase` e `credit` repetidos após 401 reutilizam a MESMA Idempotency-Key: o 401 do filtro acontece antes do domínio,
 ///   então nada foi processado; se tiver sido, o servidor devolve o replay.
 /// - `reverse` é enviado no máximo uma vez por chamada: após 401 renova a sessão, mas não repete.
 /// - Erros que não são `sessionExpired` (inclusive OTP incorreto) passam sem renovar.
@@ -32,8 +32,10 @@ public final class AuthenticatedBeneficiosAPI: BeneficiosAPI, PurchaseConfirmati
         try await sessions.perform { try await self.base.statement(page: page, size: size) }
     }
 
-    public func credit(carteiraId: UUID, valorCentavos: Int64) async throws -> CreditReceipt {
-        try await sessions.perform { try await self.base.credit(carteiraId: carteiraId, valorCentavos: valorCentavos) }
+    public func credit(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> CreditReceipt {
+        try await sessions.perform {
+            try await self.base.credit(carteiraId: carteiraId, valorCentavos: valorCentavos, idempotencyKey: idempotencyKey)
+        }
     }
 
     public func purchase(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> PurchaseResult {

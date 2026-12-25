@@ -100,10 +100,11 @@ public final class URLSessionBeneficiosAPI: BeneficiosAPI, SessionAPI, PurchaseC
         ])
     }
 
-    public func credit(carteiraId: UUID, valorCentavos: Int64) async throws -> CreditReceipt {
+    public func credit(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> CreditReceipt {
         struct Body: Encodable { let valorCentavos: Int64 }
         return try await send("POST", "carteiras/\(carteiraId.uuidString.lowercased())/creditos",
-                              body: Body(valorCentavos: valorCentavos))
+                              body: Body(valorCentavos: valorCentavos),
+                              headers: ["Idempotency-Key": idempotencyKey])
     }
 
     public func purchase(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> PurchaseResult {

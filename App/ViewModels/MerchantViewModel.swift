@@ -161,7 +161,7 @@ final class MerchantViewModel {
             // N2: alreadyInFlight e superseded (geração antiga) são no-op: sem mensagem e sem reset.
             if error is PurchaseAttemptError { return }
             if ErrorMessageMapper.isSessionExpired(error) { handleExpired(); return }
-            canRetrySameKey = ErrorMessageMapper.isRetryablePurchaseError(error)
+            canRetrySameKey = ErrorMessageMapper.isUncertain(error)
             purchaseError = ErrorMessageMapper.message(for: error, context: .purchase)
         }
     }

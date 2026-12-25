@@ -16,6 +16,7 @@ public final class MockBeneficiosAPI: BeneficiosAPI, SessionAPI, PurchaseConfirm
     public struct CreditCall: Equatable, Sendable {
         public let carteiraId: UUID
         public let valorCentavos: Int64
+        public let idempotencyKey: String
     }
 
     public struct PurchaseCall: Equatable, Sendable {
@@ -118,9 +119,9 @@ public final class MockBeneficiosAPI: BeneficiosAPI, SessionAPI, PurchaseConfirm
         try lock.withLock { _statements.append(.init(page: page, size: size)); return pop("statement", \.statementQueue) }.get()
     }
 
-    public func credit(carteiraId: UUID, valorCentavos: Int64) async throws -> CreditReceipt {
+    public func credit(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> CreditReceipt {
         try lock.withLock {
-            _credits.append(.init(carteiraId: carteiraId, valorCentavos: valorCentavos))
+            _credits.append(.init(carteiraId: carteiraId, valorCentavos: valorCentavos, idempotencyKey: idempotencyKey))
             return pop("credit", \.creditQueue)
         }.get()
     }

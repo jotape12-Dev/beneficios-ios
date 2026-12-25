@@ -19,6 +19,10 @@ Keychain via Core. Ao iniciar e ao voltar a ativo (`scenePhase == .active`): exp
 Chave nasce na primeira tentativa e é reutilizada em 503, rede, 5xx e resposta ilegível (resultado incerto); botão vira "Tentar novamente". Chave nova após 201, mudança de carteira/valor ou erro definitivo. Duplo toque ignorado (ViewModel + `PurchaseAttempt`); `alreadyInFlight` e `superseded` (envio antigo após reset) são no-op: sem mensagem e sem reset. Após 201 o valor é limpo (o carteiraId permanece) para um novo toque não recobrar. A UI não afirma distinguir replay de primeira execução.
 Limite: se o resultado for incerto e o usuário alterar o valor e depois voltar ao original, a chave é nova e pode haver compra duplicada real.
 
+## Idempotência (crédito do RH)
+Mesma regra de reenvio, com a chave guardada por carteira e valor na memória da sessão (`HRViewModel`). Voltar a um crédito incerto, mesmo após enviar outro, reutiliza a chave dele. Enviar um crédito diferente com um incerto abre o alerta "O crédito anterior pode ter sido feito": **Voltar ao anterior** só preenche os campos, **Creditar mesmo assim** envia o que o alerta mostrou e **Cancelar** não envia. O aviso do crédito incerto continua na tela após o sucesso de outro.
+Limite: sair da conta, perder a sessão ou fechar o app descarta as chaves.
+
 ## Textos de erro (pt-BR, sem detalhe técnico)
 | Situação | Texto |
 |---|---|

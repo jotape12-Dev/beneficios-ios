@@ -10,9 +10,10 @@ final class ConfirmationUITests: XCTestCase {
     private var base = ""
 
     private func request(_ path: String, token: String? = nil, body: [String: Any]? = nil,
-                         status: Int = 200) async throws -> Data {
+                         key: String? = nil, status: Int = 200) async throws -> Data {
         var request = URLRequest(url: try XCTUnwrap(URL(string: base + path)))
         if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        if let key { request.setValue(key, forHTTPHeaderField: "Idempotency-Key") }
         if let body {
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -142,7 +143,8 @@ final class ConfirmationUITests: XCTestCase {
     func testLargestTextStacksRows() async throws {
         try configureLocalAPI()
         let hr = try await login("rh"), merchant = try await login("estabelecimento")
-        _ = try await request("/carteiras/\(wallet)/creditos", token: hr, body: ["valorCentavos": 1000], status: 201)
+        _ = try await request("/carteiras/\(wallet)/creditos", token: hr,
+                              body: ["valorCentavos": 1000], key: UUID().uuidString, status: 201)
         var purchase = URLRequest(url: try XCTUnwrap(URL(string: base + "/compras")))
         purchase.httpMethod = "POST"
         purchase.setValue("Bearer " + merchant, forHTTPHeaderField: "Authorization")
@@ -167,7 +169,8 @@ final class ConfirmationUITests: XCTestCase {
     func testSalesHistoryReversal() async throws {
         try configureLocalAPI()
         let hr = try await login("rh"), owner = try await login("colaborador"), merchant = try await login("estabelecimento")
-        _ = try await request("/carteiras/\(wallet)/creditos", token: hr, body: ["valorCentavos": 60000], status: 201)
+        _ = try await request("/carteiras/\(wallet)/creditos", token: hr,
+                              body: ["valorCentavos": 60000], key: UUID().uuidString, status: 201)
         struct Receipt: Decodable { let lancamentoId: Int64 }
         var ids: [Int64] = []
         for _ in 0..<21 {
@@ -228,7 +231,7 @@ final class ConfirmationUITests: XCTestCase {
         let hr = try await login("rh")
         let owner = try await login("colaborador")
         _ = try await request("/carteiras/\(wallet)/creditos", token: hr,
-                              body: ["valorCentavos": 60000], status: 201)
+                              body: ["valorCentavos": 60000], key: UUID().uuidString, status: 201)
         let before = try await balance(owner)
         launch("estabelecimento")
         enter(wallet, in: app.textFields["merchant.walletId"])

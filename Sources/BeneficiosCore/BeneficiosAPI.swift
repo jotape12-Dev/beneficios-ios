@@ -4,7 +4,8 @@ public protocol BeneficiosAPI: Sendable {
     func login(username: String, password: String) async throws -> Session
     func balances() async throws -> [WalletBalance]
     func statement(page: Int, size: Int) async throws -> StatementPage
-    func credit(carteiraId: UUID, valorCentavos: Int64) async throws -> CreditReceipt
+    /// Repetir a mesma chave com a mesma carteira e o mesmo valor devolve o recibo original, sem novo crédito.
+    func credit(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> CreditReceipt
     /// `201` => `.approved` (débito); `202` => `.pending` (aguarda OTP, SEM débito).
     func purchase(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> PurchaseResult
     func reverse(compraId: Int64) async throws -> ReversalReceipt
