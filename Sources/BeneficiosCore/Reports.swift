@@ -42,6 +42,8 @@ public enum ReportError: Error, Equatable, Sendable {
     case invalidLength, sensitiveText
     /// O serviço recusou e não guardou. `message` é texto fixo dele e não repete o relato.
     case refused(message: String)
+    /// Recusado por algo que outro texto não resolve: ambiente sem relatos, perfil ou tentativa.
+    case notAccepted(message: String)
     /// Já existe relato desta pessoa sobre a loja hoje.
     case alreadyReported
     case rateLimited
@@ -75,7 +77,8 @@ extension URLSessionDiagnosisAPI: ReportsAPI {
         case 401: throw APIError.sessionExpired
         case 403, 404, 422:
             let message = (try? JSONDecoder().decode(Body.self, from: data))?.message
-            throw ReportError.refused(message: String((message ?? "O serviço recusou o relato.").prefix(200)))
+            let text = String((message ?? "O serviço recusou o relato.").prefix(200))
+            throw status == 422 ? ReportError.refused(message: text) : ReportError.notAccepted(message: text)
         case 409: throw ReportError.alreadyReported
         case 429: throw ReportError.rateLimited
         case 503: throw ReportError.unavailable

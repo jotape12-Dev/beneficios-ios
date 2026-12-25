@@ -1,12 +1,14 @@
 import XCTest
 
 /// Relato de uma recusa contra serviços LOCAIS REAIS: `RELATO=app make demo-ciclo` no Benefits Intelligence,
-/// aguardando o envio. Mesmas variáveis de `CollaboratorJourneyUITests`. Sem a recusa do roteiro, o teste é pulado.
+/// aguardando o envio. Mesmas variáveis de `CollaboratorJourneyUITests`.
+/// Só roda com a demo declarada: `TEST_RUNNER_RELATO_DEMO=1`. Declarada, qualquer falta do roteiro é falha, nunca pulo.
 final class ReportUITests: XCTestCase {
     func testReviewThenSendOnceAndSecondIsRefused() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         let env = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(env["RELATO_DEMO"] == "1", "Demo não declarada. Suba RELATO=app make demo-ciclo e defina TEST_RUNNER_RELATO_DEMO=1.")
         app.launchEnvironment["BENEFICIOS_API_BASE_URL"] = env["BENEFICIOS_API_BASE_URL"] ?? "http://127.0.0.1:18480"
         app.launchEnvironment["BENEFICIOS_DIAGNOSIS_BASE_URL"] = env["BENEFICIOS_DIAGNOSIS_BASE_URL"] ?? "http://127.0.0.1:18400"
         app.launchArguments += ["-uiTestResetSession"]
@@ -31,7 +33,7 @@ final class ReportUITests: XCTestCase {
         }
         XCTAssertTrue(app.buttons["attempts.ask"].exists, "a lista de tentativas não abriu")
 
-        try openReport(app, amount: "R$ 11,01")
+        openReport(app, amount: "R$ 11,01")
         write(app, "O caixa tentou <b>duas vezes</b> e a compra foi recusada.")
         XCTAssertTrue(app.staticTexts["report.preview"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.descendants(matching: .any)["report.sent"].exists, "revisar não envia")
@@ -42,18 +44,18 @@ final class ReportUITests: XCTestCase {
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        try openReport(app, amount: "R$ 11,02")
+        openReport(app, amount: "R$ 11,02")
         write(app, "Tentei outra vez com outro valor.")
         app.buttons["report.send"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["report.already"].waitForExistence(timeout: 20))
         capture(app, "relato-repetido")
     }
 
-    private func openReport(_ app: XCUIApplication, amount: String) throws {
+    private func openReport(_ app: XCUIApplication, amount: String) {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Recusada, \(amount)")).firstMatch
         var n = 0
         while !(row.exists && row.isHittable) && n < 8 { _ = row.waitForExistence(timeout: 2); if !row.isHittable { app.swipeUp() }; n += 1 }
-        guard row.exists else { throw XCTSkip("sem a recusa de \(amount) do roteiro demo-ciclo") }
+        XCTAssertTrue(row.exists, "demo declarada ativa, mas sem a recusa de \(amount) do roteiro demo-ciclo")
         row.tap()
         let link = app.buttons["attempt.report"]
         XCTAssertTrue(link.waitForExistence(timeout: 10))

@@ -86,6 +86,33 @@ final class ReportViewModelTests: XCTestCase {
         XCTAssertEqual(vm.state, .alreadyReported)
     }
 
+    func testDefinitiveRefusalClosesTheReport() async {
+        let off = "Este ambiente não recebe relatos."
+        let api = FakeReportsAPI([.failure(ReportError.notAccepted(message: off))])
+        let vm = make(api)
+        vm.text = text
+        vm.review()
+        XCTAssertFalse(vm.isClosed)
+        await vm.confirm()
+        await vm.confirm()
+        XCTAssertEqual(api.sent.count, 1, "o segundo toque não envia")
+        XCTAssertTrue(vm.isClosed)
+        XCTAssertEqual(vm.errorMessage, off)
+        guard case .reviewing = vm.state else { return XCTFail("o texto continua na tela") }
+    }
+
+    func testRefusedTextCanBeRewrittenAndSent() async {
+        let api = FakeReportsAPI([.failure(ReportError.refused(message: "Reescreva.")), .success(receipt)])
+        let vm = make(api)
+        vm.text = text
+        vm.review()
+        await vm.confirm()
+        XCTAssertFalse(vm.isClosed)
+        vm.edit(); vm.review()
+        await vm.confirm()
+        XCTAssertEqual(vm.state, .sent(deleteAfter: "2026-12-31"))
+    }
+
     func testDeadSessionEndsIt() async {
         var expired = 0
         let vm = make(FakeReportsAPI([.failure(APIError.sessionExpired)]), expired: { expired += 1 })

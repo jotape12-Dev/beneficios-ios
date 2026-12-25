@@ -88,6 +88,11 @@ final class AttemptsViewModel {
         diagnosis.map { DiagnosisViewModel(attemptId: nil, runner: $0, onSessionExpired: onSessionExpired) }
     }
 
+    /// "Por que meu saldo mudou?". nil sem serviço de diagnóstico.
+    func makeBalanceChange() -> BalanceChangeViewModel? {
+        diagnosis.map { BalanceChangeViewModel(runner: $0, onSessionExpired: onSessionExpired) }
+    }
+
     func makeDetail(for summary: AttemptSummary) -> AttemptDetailViewModel {
         let detail = AttemptDetailViewModel(summary: summary, api: api, diagnosis: diagnosis, onSessionExpired: onSessionExpired)
         if let merchants {

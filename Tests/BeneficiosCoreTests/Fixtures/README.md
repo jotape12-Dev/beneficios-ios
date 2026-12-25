@@ -95,6 +95,8 @@ texto bruto. `stackSha` = commit do benefits-intelligence usado. Lojas e bairros
 | `diag_200_explicada_categoria.json` | `POST /v1/diagnoses` | `200` | `a6b830e` | A: recusa por categoria. |
 | `diag_200_explicada_saldo.json` | `POST /v1/diagnoses` | `200` | `a6b830e` | B: saldo histórico na decisão. |
 | `diag_200_pendente.json` | `POST /v1/diagnoses` | `200` | `a6b830e` | C: pendência — STATUS_ONLY, sem OTP. |
+| `diag_200_saldo.json` | `POST /v1/diagnoses` | `200` | `bf24fae` | "Por que meu saldo mudou?": evidência STATEMENT com crédito, compra e estorno (Java `255ae57`). |
+| `diag_200_saldo_bi_antigo.json` | `POST /v1/diagnoses` | `200` | `16ff87c` | Mesma pergunta em serviço anterior: NEEDS_SELECTION. |
 | `diag_200_selecao.json` | `POST /v1/diagnoses` | `200` | `a6b830e` | F: duas tentativas no dia => NEEDS_SELECTION. |
 | `diag_200_selecionada.json` | `POST /v1/diagnoses` | `200` | `a6b830e` | F: candidato escolhido. |
 | `diag_200_sem_seletor.json` | `POST /v1/diagnoses` | `200` | `a6b830e` | Pergunta livre sem seletor. |

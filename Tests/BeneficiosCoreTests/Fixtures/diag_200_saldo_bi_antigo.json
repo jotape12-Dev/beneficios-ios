@@ -1,0 +1,57 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses",
+    "status": 200,
+    "contentType": "application/json",
+    "serviceSha": "16ff87c",
+    "notes": "Mesma pergunta em BI anterior à resposta de saldo."
+  },
+  "body": {
+    "requestId": "13a88cb6-fc82-4cd4-a455-1904ac8426b6",
+    "outcome": "NEEDS_SELECTION",
+    "attemptId": null,
+    "status": null,
+    "reasonCode": null,
+    "asOf": null,
+    "message": "Confirme a tentativa ou consulte as demais opções antes de continuar.",
+    "nextAction": "SELECT_ATTEMPT",
+    "evidence": [],
+    "mode": "RULES",
+    "realModelStages": [],
+    "candidates": [
+      {
+        "reasonCode": null,
+        "attemptId": "f893968a-38c2-45e2-918b-59da01cc7055",
+        "occurredAt": "2026-12-25T14:04:52.124759Z",
+        "amountCents": 1234
+      },
+      {
+        "reasonCode": null,
+        "attemptId": "80d83afe-b3f8-464e-9b87-d1d8dcbedb7f",
+        "occurredAt": "2026-12-25T14:04:07.260930Z",
+        "amountCents": 1234
+      },
+      {
+        "reasonCode": null,
+        "attemptId": "281327a6-aa95-4b34-8456-a75157ad51de",
+        "occurredAt": "2026-12-25T14:03:16.259417Z",
+        "amountCents": 20000
+      },
+      {
+        "reasonCode": null,
+        "attemptId": "063368d7-4200-402f-84c5-286159eea5ab",
+        "occurredAt": "2026-12-25T14:03:16.189617Z",
+        "amountCents": 8200
+      },
+      {
+        "reasonCode": null,
+        "attemptId": "6650c7ff-35d0-4bc0-9276-b1caca8782e0",
+        "occurredAt": "2026-12-25T14:03:16.157004Z",
+        "amountCents": 8100
+      }
+    ],
+    "candidatesHasMore": true,
+    "candidatesNextCursor": "djE6MTc5ODIwNzM5NjE1NzAwNDo2NjUwYzdmZi0zNWQwLTRiYzAtOTI3Ni1iMWNhY2E4NzgyZTA",
+    "supportDraft": null
+  }
+}

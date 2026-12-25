@@ -60,6 +60,17 @@ struct CollaboratorView: View {
                     }
                 }
             }
+            if let balanceChange = attempts?.makeBalanceChange() {
+                Section {
+                    NavigationLink {
+                        BalanceChangeView(model: balanceChange)
+                    } label: {
+                        Label("Por que meu saldo mudou?", systemImage: "questionmark.bubble")
+                    }
+                    .accessibilityHint("Consulta os movimentos dos últimos 7 dias")
+                    .accessibilityIdentifier("collaborator.balanceChange")
+                }
+            }
             Section("Extrato") {
                 if model.isLoadingStatement && model.entries.isEmpty {
                     ProgressView("Carregando extrato…")

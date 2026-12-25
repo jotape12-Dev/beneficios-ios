@@ -83,7 +83,19 @@ enum DiagnosisText {
         switch e {
         case .decision: return "Registro da decisão da compra"
         case .policy(_, let document, let version, let section): return "\(document) \(version), \(section)"
+        case .statement: return "Saldo e extrato das suas carteiras"
         case .unrecognized: return "Outra fonte"
+        }
+    }
+
+    /// As mensagens comuns falam de compra. Aqui a pergunta é sobre o saldo.
+    static func balanceErrorMessage(_ error: Error) -> String {
+        switch error as? DiagnosisError {
+        case .forbidden?: return "Seu perfil não pode consultar este saldo."
+        case .notFound?: return StatementText.unsupported
+        case .unavailable?, .streamUnavailable?, .server?:
+            return "O assistente está indisponível agora. Seus saldos e o extrato continuam em Minha carteira."
+        default: return errorMessage(error)
         }
     }
 

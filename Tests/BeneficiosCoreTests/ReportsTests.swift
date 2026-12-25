@@ -45,7 +45,8 @@ final class ReportsTests: XCTestCase {
         let report = try DeclineReport(attemptId: id, text: "A compra não passou.")
         let cases: [(FakeURLProtocol.Reply, ReportError)] = [
             (reply(404, #"{"requestId":"r","code":404,"message":"Este ambiente não recebe relatos."}"#),
-             .refused(message: "Este ambiente não recebe relatos.")),
+             .notAccepted(message: "Este ambiente não recebe relatos.")),
+            (reply(403, "{}"), .notAccepted(message: "O serviço recusou o relato.")),
             (reply(422, "{}"), .refused(message: "O serviço recusou o relato.")),
             (reply(409, "{}"), .alreadyReported),
             (reply(429, "{}"), .rateLimited),
