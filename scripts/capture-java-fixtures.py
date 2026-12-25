@@ -108,7 +108,8 @@ def main():
              body={"refreshToken": old_refresh}), 401, "Reapresentar refresh já usado: 401 e família revogada.")
     colab = login("colaborador.demo@example.invalid")[2]["accessToken"]  # família revogada: novo login
 
-    st = call(b, "POST", f"/carteiras/{WALLET_MEAL}/creditos", token=rh, body={"valorCentavos": 60_000})
+    st = call(b, "POST", f"/carteiras/{WALLET_MEAL}/creditos", token=rh, body={"valorCentavos": 60_000},
+              headers={"Idempotency-Key": str(uuid.uuid4())})
     assert st[0] == 201, st
 
     def buy(token, key, cents):
@@ -147,12 +148,14 @@ def main():
     rec.save("tentativa_200_pendente_falhas", "GET /carteiras/me/tentativas/{id}",
              call(b, "GET", f"/carteiras/me/tentativas/{attempt_for(b, colab, 20_000)}", token=colab), 200,
              "PENDING_CONFIRMATION com reasonCode null; motivos em events (CONFIRMATION_FAILED, CONFIRMATION_DECLINED).")
-    call(b, "POST", f"/carteiras/{WALLET_MEAL}/creditos", token=rh, body={"valorCentavos": 10_000})
+    call(b, "POST", f"/carteiras/{WALLET_MEAL}/creditos", token=rh, body={"valorCentavos": 10_000},
+         headers={"Idempotency-Key": str(uuid.uuid4())})
     rec.save("confirmar_201", "POST /compras/{id}/confirmar", confirm(pending_id, code), 201,
              "Confirmação: débito único.")
     rec.save("confirmar_409_usada", "POST /compras/{id}/confirmar", confirm(pending_id, code), 409,
              "Pendência já utilizada.")
-    call(b, "POST", f"/carteiras/{WALLET_MEAL}/creditos", token=rh, body={"valorCentavos": 50_000})
+    call(b, "POST", f"/carteiras/{WALLET_MEAL}/creditos", token=rh, body={"valorCentavos": 50_000},
+         headers={"Idempotency-Key": str(uuid.uuid4())})
 
     exhaust = buy(est, f"fx-{run}-exh", 20_000)
     eid = exhaust[2]["compraPendenteId"]

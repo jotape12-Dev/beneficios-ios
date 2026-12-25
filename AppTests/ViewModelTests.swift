@@ -299,6 +299,148 @@ final class HRViewModelTests: XCTestCase {
         await vm.submitCredit()
         XCTAssertEqual(vm.errorMessage, "Operação não permitida para os dados informados.")
     }
+
+    private let ok = CreditReceipt(lancamentoId: 7, carteiraId: Fx.walletA, valorCentavos: 50000)
+
+    /// Envia cada resultado em ordem e devolve as chaves usadas.
+    private func keys(_ results: [Result<CreditReceipt, Error>], before: (HRViewModel, Int) -> Void = { _, _ in })
+        async -> (HRViewModel, [String]) {
+        let api = MockBeneficiosAPI()
+        let vm = HRViewModel(api: api, onSessionExpired: { XCTFail() })
+        for (index, result) in results.enumerated() {
+            api.enqueueCredit(result)
+            vm.walletIdInput = Fx.walletA.uuidString; vm.amountInput = "500,00"
+            before(vm, index)
+            await vm.submitCredit()
+        }
+        XCTAssertEqual(api.recordedCredits.count, results.count, "Cada toque envia uma requisição")
+        return (vm, api.recordedCredits.map(\.idempotencyKey))
+    }
+
+    func testUncertainCreditReusesTheKeyUntilItIsResolved() async {
+        for error in [APIError.network, .server(500), .server(502), .decoding, .lockTimeout] {
+            let (vm, sent) = await keys([.failure(error), .failure(error), .success(ok), .success(ok)]) { vm, index in
+                XCTAssertEqual(vm.isRetry, index == 1 || index == 2, "\(error) \(index)")
+            }
+            XCTAssertEqual(Set(sent[0...2]).count, 1, "\(error): repetição com outra chave")
+            XCTAssertNotEqual(sent[2], sent[3], "\(error): após o sucesso, é outro crédito")
+            XCTAssertEqual(sent[0], sent[0].lowercased())
+            XCTAssertNotNil(UUID(uuidString: sent[0]))
+            XCTAssertFalse(vm.isRetry)
+        }
+    }
+
+    func testDefinitiveRefusalUsesANewKey() async {
+        for error in [APIError.validation("x"), .forbidden, .notFound("x"), .conflict("x"), .unprocessable("x")] {
+            let (_, sent) = await keys([.failure(error), .success(ok)]) { vm, _ in XCTAssertFalse(vm.isRetry, "\(error)") }
+            XCTAssertNotEqual(sent[0], sent[1], "\(error)")
+        }
+    }
+
+    private func uncertain500() async -> (HRViewModel, MockBeneficiosAPI) {
+        let api = MockBeneficiosAPI()
+        api.enqueueCredit(.failure(APIError.network))
+        let vm = HRViewModel(api: api, onSessionExpired: { XCTFail() })
+        vm.walletIdInput = Fx.walletA.uuidString; vm.amountInput = "500,00"
+        await vm.submitCredit()
+        return (vm, api)
+    }
+
+    /// Outro valor ou outra carteira, com o anterior incerto, pode virar dois créditos: nada sai sem confirmação.
+    func testAnotherCreditAfterAnUncertainOneIsOnlySentWhenConfirmed() async throws {
+        for (wallet, amount, cents) in [(Fx.walletA, "600,00", Int64(60000)), (Fx.walletB, "500,00", 50000)] {
+            let (vm, api) = await uncertain500()
+            vm.walletIdInput = wallet.uuidString; vm.amountInput = amount
+            await vm.submitCredit()
+            XCTAssertEqual(api.recordedCredits.count, 1, "Enviou sem confirmação")
+            let warning = try XCTUnwrap(vm.warning)
+            XCTAssertTrue(warning.message.contains("R$ 500,00 na carteira de final \(Fx.walletA.lowercasedString.suffix(8))"))
+            XCTAssertTrue(warning.message.contains("Pode já ter sido feito"))
+            XCTAssertNotNil(vm.errorMessage, "O aviso do crédito incerto não pode sumir")
+
+            vm.cancelWarning()
+            await vm.submitCredit()
+            XCTAssertEqual(api.recordedCredits.count, 1, "Cancelar não vale como confirmação")
+
+            let again = try XCTUnwrap(vm.warning)
+            vm.amountInput = "9,99"
+            api.enqueueCredit(.success(ok))
+            await vm.confirmWarning(again)
+            XCTAssertNil(vm.warning)
+            XCTAssertEqual(api.recordedCredits.count, 2)
+            XCTAssertEqual(api.recordedCredits[1].carteiraId, wallet)
+            XCTAssertEqual(api.recordedCredits[1].valorCentavos, cents, "Envia o que o aviso mostrou")
+            XCTAssertNotEqual(api.recordedCredits[0].idempotencyKey, api.recordedCredits[1].idempotencyKey)
+            XCTAssertNotNil(vm.lastReceipt)
+            XCTAssertTrue(vm.errorMessage?.contains("R$ 500,00") == true, "O anterior segue sem confirmação")
+        }
+    }
+
+    /// Mesmo com outro crédito no meio, voltar ao incerto usa a chave dele e não pede confirmação.
+    func testReturningToTheUncertainCreditReusesItsKey() async throws {
+        let (vm, api) = await uncertain500()
+        vm.walletIdInput = Fx.walletB.uuidString; vm.amountInput = "600,00"
+        await vm.submitCredit()
+        api.enqueueCredit(.success(ok))
+        await vm.confirmWarning(try XCTUnwrap(vm.warning))
+        vm.walletIdInput = Fx.walletB.uuidString; vm.amountInput = "1.234,56"
+        await vm.submitCredit()
+        vm.returnToPrevious(try XCTUnwrap(vm.warning))
+        XCTAssertEqual(api.recordedCredits.count, 2, "Voltar não envia")
+        XCTAssertEqual(vm.parsedWalletId, Fx.walletA)
+        XCTAssertEqual(vm.parsedAmountCents, 50000)
+        XCTAssertTrue(vm.isRetry)
+
+        api.enqueueCredit(.success(ok))
+        await vm.submitCredit()
+        XCTAssertNil(vm.warning)
+        XCTAssertEqual(api.recordedCredits[2].idempotencyKey, api.recordedCredits[0].idempotencyKey)
+        XCTAssertNil(vm.errorMessage)
+
+        vm.amountInput = "700,00"
+        api.enqueueCredit(.success(ok))
+        await vm.submitCredit()
+        XCTAssertNil(vm.warning, "Resolvido o anterior, não há o que avisar")
+        XCTAssertEqual(api.recordedCredits.count, 4)
+    }
+
+    func testReturnToPreviousKeepsLargeAmountsExact() async throws {
+        let api = MockBeneficiosAPI()
+        api.enqueueCredit(.failure(APIError.decoding))
+        let vm = HRViewModel(api: api, onSessionExpired: { XCTFail() })
+        vm.walletIdInput = Fx.walletA.uuidString; vm.amountInput = "10.000,07"
+        await vm.submitCredit()
+        vm.amountInput = "1"
+        await vm.submitCredit()
+        vm.returnToPrevious(try XCTUnwrap(vm.warning))
+        XCTAssertEqual(vm.parsedAmountCents, 1_000_007)
+    }
+
+    func testDefinitiveRefusalDoesNotWarnAboutTheNextCredit() async {
+        let api = MockBeneficiosAPI()
+        api.enqueueCredit(.failure(APIError.unprocessable("x"))); api.enqueueCredit(.success(ok))
+        let vm = HRViewModel(api: api, onSessionExpired: { XCTFail() })
+        vm.walletIdInput = Fx.walletA.uuidString; vm.amountInput = "10.000,01"
+        await vm.submitCredit()
+        vm.amountInput = "500,00"
+        await vm.submitCredit()
+        XCTAssertNil(vm.warning)
+        XCTAssertNotNil(vm.lastReceipt)
+    }
+
+    func testUncertainCreditSaysItMayHaveBeenMadeAndKeepsTheFields() async {
+        let (vm, _) = await keys([.failure(APIError.network)])
+        XCTAssertEqual(vm.errorMessage, "Não foi possível confirmar o crédito de R$ 500,00 na carteira de final "
+            + "\(Fx.walletA.lowercasedString.suffix(8)). Ele pode ter sido feito. "
+            + "Com a mesma carteira e o mesmo valor, toque em Tentar novamente: se já entrou, não será lançado de novo. "
+            + "Se sair da conta ou fechar o app antes disso, peça ao colaborador que confira o extrato antes de creditar.")
+        XCTAssertNil(vm.lastReceipt)
+        XCTAssertTrue(vm.isRetry)
+        XCTAssertTrue(vm.canSubmit)
+        XCTAssertEqual(vm.amountInput, "500,00")
+        vm.amountInput = "500,01"
+        XCTAssertFalse(vm.isRetry, "O botão não pode oferecer repetição de um crédito que não foi enviado")
+    }
 }
 
 @MainActor
@@ -653,10 +795,10 @@ final class ErrorMessageMapperTests: XCTestCase {
     }
 
     func testRetryableClassification() {
-        XCTAssertTrue(ErrorMessageMapper.isRetryablePurchaseError(APIError.lockTimeout))
-        XCTAssertTrue(ErrorMessageMapper.isRetryablePurchaseError(APIError.server(504)))
-        XCTAssertFalse(ErrorMessageMapper.isRetryablePurchaseError(APIError.conflict("x")))
-        XCTAssertFalse(ErrorMessageMapper.isRetryablePurchaseError(APIError.forbidden))
+        XCTAssertTrue(ErrorMessageMapper.isUncertain(APIError.lockTimeout))
+        XCTAssertTrue(ErrorMessageMapper.isUncertain(APIError.server(504)))
+        XCTAssertFalse(ErrorMessageMapper.isUncertain(APIError.conflict("x")))
+        XCTAssertFalse(ErrorMessageMapper.isUncertain(APIError.forbidden))
     }
 
     func testCategoryLabelAndLowercaseUUID() {
@@ -697,7 +839,7 @@ private final class StatementGateAPI: BeneficiosAPI, @unchecked Sendable {
     var callCount: Int { lock.withLock { calls.count } }
     func login(username: String, password: String) async throws -> Session { throw APIError.network }
     func balances() async throws -> [WalletBalance] { [] }
-    func credit(carteiraId: UUID, valorCentavos: Int64) async throws -> CreditReceipt { throw APIError.network }
+    func credit(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> CreditReceipt { throw APIError.network }
     func purchase(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> PurchaseResult { throw APIError.network }
     func reverse(compraId: Int64) async throws -> ReversalReceipt { throw APIError.network }
 }
@@ -841,7 +983,7 @@ private final class HookAPI: BeneficiosAPI, @unchecked Sendable {
     func login(username: String, password: String) async throws -> Session { try await onLogin!() }
     func balances() async throws -> [WalletBalance] { tick(); return try await onBalances!() }
     func statement(page: Int, size: Int) async throws -> StatementPage { tick(); return try await onStatement!() }
-    func credit(carteiraId: UUID, valorCentavos: Int64) async throws -> CreditReceipt { throw APIError.network }
+    func credit(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> CreditReceipt { throw APIError.network }
     func purchase(carteiraId: UUID, valorCentavos: Int64, idempotencyKey: String) async throws -> PurchaseResult { throw APIError.network }
     func reverse(compraId: Int64) async throws -> ReversalReceipt { tick(); return try await onReverse!() }
 }

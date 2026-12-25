@@ -5,7 +5,27 @@ import BeneficiosCore
 @MainActor
 @Observable
 final class HRViewModel {
+    struct Credit: Equatable {
+        let carteiraId: UUID
+        let valorCentavos: Int64
+
+        /// O campo corta o identificador, e carteiras podem diferir só no fim.
+        var text: String {
+            "\(Money.format(cents: valorCentavos)) na carteira de final \(carteiraId.lowercasedString.suffix(8))"
+        }
+    }
+
+    /// Pedido de confirmação: há crédito sem resultado conhecido e o RH quer enviar outro.
+    struct Warning: Equatable {
+        let new: Credit
+        let previous: Credit
+        let message: String
+    }
+
     private let api: any BeneficiosAPI
+    /// Créditos sem resultado conhecido, na ordem de envio, cada um com sua chave. Só na memória desta sessão.
+    private var uncertain: [(credit: Credit, key: String)] = []
+    private(set) var warning: Warning?
     private let onSessionExpired: () -> Void
 
     var walletIdInput: String = ""
@@ -41,37 +61,89 @@ final class HRViewModel {
 
     var amountHelp: String? { AmountInput.help(for: amountInput) }
 
+    /// O crédito preenchido já foi enviado e não se sabe se entrou: o próximo toque o repete com a mesma chave.
+    var isRetry: Bool {
+        guard let carteiraId = parsedWalletId, let valorCentavos = parsedAmountCents else { return false }
+        return key(for: Credit(carteiraId: carteiraId, valorCentavos: valorCentavos)) != nil
+    }
+
+    private func key(for credit: Credit) -> String? { uncertain.first { $0.credit == credit }?.key }
+
     var canSubmit: Bool {
         !isSubmitting && parsedWalletId != nil && parsedAmountCents != nil
     }
 
+    /// Repetir um crédito incerto é seguro. Enviar outro não: o anterior pode ter entrado e não há estorno.
+    /// Nesse caso nada é enviado até `confirmWarning()`.
     func submitCredit() async {
         guard !isSubmitting else { return }
-        errorMessage = nil
-        lastReceipt = nil
+        warning = nil
 
         guard let carteiraId = parsedWalletId else {
-            errorMessage = AmountInput.walletHelp
+            fail(AmountInput.walletHelp)
             return
         }
         guard let valorCentavos = parsedAmountCents, valorCentavos > 0 else {
-            errorMessage = AmountInput.help(for: amountInput) ?? AmountInput.formatHelp
+            fail(AmountInput.help(for: amountInput) ?? AmountInput.formatHelp)
             return
         }
 
+        let credit = Credit(carteiraId: carteiraId, valorCentavos: valorCentavos)
+        if key(for: credit) == nil, let previous = uncertain.last?.credit {
+            warning = Warning(new: credit, previous: previous, message: ErrorMessageMapper.anotherCredit(
+                previous: uncertain.map(\.credit.text), new: credit.text))
+            return
+        }
+        await send(credit)
+    }
+
+    /// O RH leu o aviso e quer o novo crédito mesmo assim. Envia o que o aviso mostrou.
+    func confirmWarning(_ confirmed: Warning) async {
+        warning = nil
+        guard !isSubmitting else { return }
+        await send(confirmed.new)
+    }
+
+    /// Volta ao crédito incerto, sem enviar: repeti-lo é o que permite saber se ele entrou.
+    func returnToPrevious(_ dismissed: Warning) {
+        warning = nil
+        walletIdInput = dismissed.previous.carteiraId.lowercasedString
+        amountInput = Money.format(cents: dismissed.previous.valorCentavos).replacingOccurrences(of: "R$ ", with: "")
+    }
+
+    func cancelWarning() { warning = nil }
+
+    private func fail(_ message: String) {
+        lastReceipt = nil
+        errorMessage = message
+    }
+
+    private func send(_ credit: Credit) async {
+        errorMessage = nil
+        lastReceipt = nil
         isSubmitting = true
         defer { isSubmitting = false }
 
+        let key = key(for: credit) ?? UUID().lowercasedString
+        if self.key(for: credit) == nil { uncertain.append((credit, key)) }
         do {
-            let receipt = try await api.credit(
-                carteiraId: carteiraId,
-                valorCentavos: valorCentavos
+            lastReceipt = try await api.credit(
+                carteiraId: credit.carteiraId,
+                valorCentavos: credit.valorCentavos,
+                idempotencyKey: key
             )
-            lastReceipt = receipt
+            uncertain.removeAll { $0.credit == credit }
             amountInput = ""
+            // Outro crédito pode continuar sem resposta: o sucesso deste não o esconde.
+            errorMessage = uncertain.last.map { ErrorMessageMapper.uncertainCredit($0.credit.text) }
         } catch {
             if ErrorMessageMapper.isSessionExpired(error) { onSessionExpired(); return }
-            errorMessage = ErrorMessageMapper.message(for: error, context: .credit)
+            if ErrorMessageMapper.isUncertain(error) {
+                errorMessage = ErrorMessageMapper.uncertainCredit(credit.text)
+            } else {
+                uncertain.removeAll { $0.credit == credit }
+                errorMessage = ErrorMessageMapper.message(for: error, context: .credit)
+            }
         }
     }
 }

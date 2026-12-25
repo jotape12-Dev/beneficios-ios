@@ -37,7 +37,8 @@ final class AuthenticatedRoutesTests: XCTestCase {
         return [
             ("balances", "saldo_200", nil, { _ = try await $0.balances() }),
             ("statement", "extrato_200", nil, { _ = try await $0.statement(page: 0, size: 20) }),
-            ("credit", "credito_201", nil, { _ = try await $0.credit(carteiraId: self.cart, valorCentavos: 1000) }),
+            ("credit", "credito_201", "chave-fixa-2",
+             { _ = try await $0.credit(carteiraId: self.cart, valorCentavos: 1000, idempotencyKey: "chave-fixa-2") }),
             ("purchase", "compra_201", "chave-fixa-1",
              { _ = try await $0.purchase(carteiraId: self.cart, valorCentavos: 1000, idempotencyKey: "chave-fixa-1") }),
             ("reverse", "estorno_201", nil, { _ = try await $0.reverse(compraId: 7) }),
@@ -186,7 +187,7 @@ final class AuthenticatedRoutesTests: XCTestCase {
     }
 
     /// 401 na confirmação e no estorno termina o envio. As demais rotas renovam e repetem a mesma requisição.
-    /// Só a compra leva Idempotency-Key, com o valor recebido; nas outras 9 o cabeçalho tem de estar ausente.
+    /// Só a compra e o crédito levam Idempotency-Key, com o valor recebido; nas outras 8 o cabeçalho tem de estar ausente.
     /// Todas as rotas são verificadas; a falha lista cada rota que falhou e por quê.
     func testEveryAuthenticatedRouteFollowsItsReplayPolicy() async {
         var failures: [String] = []
@@ -194,7 +195,7 @@ final class AuthenticatedRoutesTests: XCTestCase {
             for problem in await check(route) { failures.append("\(route.name): \(problem)") }
         }
         XCTAssertEqual(routes.count, 10)
-        XCTAssertEqual(routes.filter { $0.idempotencyKey != nil }.map(\.name), ["purchase"])
+        XCTAssertEqual(routes.filter { $0.idempotencyKey != nil }.map(\.name), ["credit", "purchase"])
         XCTAssertTrue(failures.isEmpty, "rotas com falha:\n" + failures.joined(separator: "\n"))
     }
 

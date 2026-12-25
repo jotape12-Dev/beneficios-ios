@@ -13,6 +13,19 @@ enum ErrorMessageMapper {
     static let checkStatement = "Peça ao colaborador que confira o extrato antes de cobrar de novo."
     static let purchaseRefused = "Compra não permitida: saldo insuficiente ou categoria incompatível."
 
+    /// Resposta perdida ou ilegível: o crédito pode ter entrado, e o RH não tem extrato para conferir.
+    static func uncertainCredit(_ credit: String) -> String {
+        "Não foi possível confirmar o crédito de \(credit). Ele pode ter sido feito. "
+            + "Com a mesma carteira e o mesmo valor, toque em Tentar novamente: se já entrou, não será lançado de novo. "
+            + "Se sair da conta ou fechar o app antes disso, peça ao colaborador que confira o extrato antes de creditar."
+    }
+
+    /// Aviso antes de enviar outro crédito com um ainda sem resposta.
+    static func anotherCredit(previous: [String], new: String) -> String {
+        "Sem confirmação até agora: \(previous.joined(separator: "; ")). Pode já ter sido feito, e crédito não tem estorno. "
+            + "Creditar também \(new) será um lançamento a mais. Para saber do anterior, volte a ele e tente novamente."
+    }
+
     static func message(for error: Error, context: ErrorContext = .general) -> String {
         guard let apiError = error as? APIError else {
             return "Ocorreu um erro inesperado. Tente novamente."
@@ -54,6 +67,7 @@ enum ErrorMessageMapper {
         case .conflict:
             switch context {
             case .reversal: return "Esta compra já foi estornada."
+            case .credit: return "O crédito não foi feito: esta tentativa já foi usada com outros dados. Toque em Creditar de novo."
             case .purchase: return "Conflito na requisição: esta tentativa já foi usada com outros dados. Inicie uma nova compra."
             default: return "Operação não concluída por conflito de estado."
             }
@@ -82,8 +96,8 @@ enum ErrorMessageMapper {
     }
 
     /// Resultado incerto/transitório: o reenvio reutiliza a MESMA chave de idempotência (P3/A8).
-    static func isRetryablePurchaseError(_ error: Error) -> Bool {
-        guard let apiError = error as? APIError else { return false }
+    static func isUncertain(_ error: Error) -> Bool {
+        guard let apiError = error as? APIError else { return true }
         switch apiError {
         case .lockTimeout, .network, .server, .decoding: return true
         default: return false

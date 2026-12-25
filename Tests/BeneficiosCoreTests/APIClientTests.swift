@@ -82,11 +82,13 @@ final class APIClientTests: XCTestCase {
 
     func testCreditUsesLowercasePathAndBody() async throws {
         FakeURLProtocol.reset([try fixture("credito_201").reply])
-        let rec = try await makeAPI().credit(carteiraId: UUID(uuidString: "ABCDEFAB-0000-0000-0000-000000000001")!, valorCentavos: 2500)
+        let rec = try await makeAPI().credit(carteiraId: UUID(uuidString: "ABCDEFAB-0000-0000-0000-000000000001")!, valorCentavos: 2500,
+                                              idempotencyKey: "chave-credito")
         XCTAssertGreaterThan(rec.lancamentoId, 0)
         let r = FakeURLProtocol.requests[0]
         XCTAssertEqual(r.url?.path, "/carteiras/abcdefab-0000-0000-0000-000000000001/creditos")
         XCTAssertEqual(try JSONSerialization.jsonObject(with: r.httpBody!) as? [String: Int], ["valorCentavos": 2500])
+        XCTAssertEqual(r.value(forHTTPHeaderField: "Idempotency-Key"), "chave-credito")
     }
 
     func testPurchaseHeadersAndReplayIdentical() async throws {
@@ -111,7 +113,7 @@ final class APIClientTests: XCTestCase {
         FakeURLProtocol.reset([try fixture("compra_201").reply, try fixture("credito_201").reply])
         let api = makeAPI()
         _ = try await api.purchase(carteiraId: upper, valorCentavos: 100, idempotencyKey: "k")
-        _ = try await api.credit(carteiraId: upper, valorCentavos: 100)
+        _ = try await api.credit(carteiraId: upper, valorCentavos: 100, idempotencyKey: "k")
         let body = String(data: FakeURLProtocol.requests[0].httpBody!, encoding: .utf8)!
         XCTAssertTrue(body.contains("abcdefab-abcd-abcd-abcd-abcdefabcdef"))
         XCTAssertFalse(body.contains("ABCDEF"))

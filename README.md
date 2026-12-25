@@ -56,7 +56,7 @@ Em **Minha carteira**, abaixo dos saldos, **Por que meu saldo mudou?** consulta 
 |---|---|
 | Projeto de estudo de cliente iOS contra uma API local ou de demonstração | App publicado, em produção ou em loja |
 | Módulo `BeneficiosCore` testado sem backend (URLProtocol falso + fixtures reais) | Garantia de comportamento do backend: a verificação contra o backend real é uma suíte separada |
-| Compra com `Idempotency-Key` reutilizada em reenvios incertos | Prova de "exatamente uma vez" fim a fim |
+| Compra e crédito com `Idempotency-Key` reutilizada em reenvios incertos | Prova de "exatamente uma vez" fim a fim |
 
 ## Arquitetura
 
@@ -81,6 +81,7 @@ Decisões relevantes:
 - **Datas**: o backend emite 0 a 9 dígitos de fração; decoder próprio.
 - **Erros**: `ProblemDetail` com todos os campos opcionais (o backend não envia `type`). 401 no login = credenciais inválidas; 401 em `/confirmar` mantém a sessão e não dispara reenvio. O detalhe reconhecido permite mostrar a mensagem específica de código incorreto. Um 401 no estorno renova a sessão, mas não reenvia: o app pede um novo toque. Outros 401 autenticados acionam o tratamento de sessão; 503 = tente novamente com a **mesma** chave; 422 de compra tem mensagem única (o backend usa o mesmo `detail` para saldo e categoria).
 - **Idempotência**: a chave nasce na primeira tentativa e é reutilizada após 503, rede/timeout, 500/502/504 e resposta ilegível; nova após 2xx, mudança de carteira/valor ou erro definitivo. `reset()` (logout/401) libera a tentativa em voo; um envio antigo que terminar depois é descartado (`superseded`). `alreadyInFlight` e `superseded` são no-op para a UI.
+- **Crédito do RH**: também envia `Idempotency-Key`. Depois de falha de rede, 5xx ou resposta ilegível, o app diz que o crédito pode ter sido feito e o botão vira **Tentar novamente**, com a mesma chave. A chave é guardada por carteira e valor. Se o RH tentar enviar outro crédito antes de resolver esse, nada sai sem confirmação: o alerta oferece voltar ao anterior ou creditar mesmo assim. Chave nova só após sucesso, recusa definitiva ou confirmação de outro crédito.
 - **ATS**: exceção só em Debug (`NSAllowsLocalNetworking`); Release exige https (checado em CI por `scripts/check-ats.sh`).
 
 ## Como rodar o app
@@ -161,6 +162,8 @@ GitHub Actions, runner `macos-26`, Xcode 26.6, XcodeGen 2.49.1 (zip verificado p
 - Se a resposta de um estorno se perder, o app não reenvia. O caixa deve atualizar o histórico para saber se ele foi feito.
 - Se o resultado de uma compra for incerto (ex.: 503) e o usuário **mudar o valor e depois voltar ao original**, a chave é nova e pode haver compra duplicada real.
 - Se `reset()` (logout/401) ocorrer com uma compra em voo, o resultado desse envio é descartado (`superseded`): **a compra pode ter sido efetivada no servidor** sem aparecer no histórico da sessão.
+- **Crédito e versão da API**: o app só evita o crédito em dobro com uma API que tenha a migração `V10` (`beneficios-api#14`). Uma API anterior ignora a chave, e **Tentar novamente** pode creditar duas vezes, embora a tela diga que não. A instância pública está nesse caso. No sentido inverso, um app anterior a esta versão não consegue creditar na API nova (`400`).
+- **App fechado ou sessão encerrada com crédito incerto**: a chave fica só na memória e se perde. O crédito pode ter sido feito, e ao reabrir o app não há aviso nem proteção: creditar de novo é outro lançamento, sem estorno. O RH não tem extrato no app; peça ao colaborador que confira o dele antes.
 - O app não distingue um replay idempotente da primeira execução (a resposta é idêntica).
 - Sem QR/scanner; sem teste em dispositivo real; sem auditoria completa de VoiceOver (só rótulos básicos).
 - Os testes unitários provam o cliente contra respostas gravadas, não contra o backend vivo.

@@ -33,7 +33,8 @@ struct HRView: View {
                     dismissKeyboard()
                     Task { await model.submitCredit() }
                 } label: {
-                    if model.isSubmitting { ProgressView().accessibilityLabel("Creditando") } else { Text("Creditar") }
+                    if model.isSubmitting { ProgressView().accessibilityLabel("Creditando") }
+                    else { Text(model.isRetry ? "Tentar novamente" : "Creditar") }
                 }
                 .disabled(!model.canSubmit)
                 .accessibilityIdentifier("hr.submit")
@@ -54,6 +55,13 @@ struct HRView: View {
             }
         }
         .screenTitle("RH")
+        .alert("O crédito anterior pode ter sido feito", isPresented: Binding(
+            get: { model.warning != nil }, set: { if !$0 { model.cancelWarning() } }
+        ), presenting: model.warning) { warning in
+            Button("Voltar ao anterior") { model.returnToPrevious(warning) }
+            Button("Creditar mesmo assim", role: .destructive) { Task { await model.confirmWarning(warning) } }
+            Button("Cancelar", role: .cancel) {}
+        } message: { Text($0.message) }
     }
 }
 
