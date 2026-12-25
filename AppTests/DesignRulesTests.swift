@@ -32,6 +32,15 @@ final class DesignRulesTests: XCTestCase {
         XCTAssertEqual(days.map { $0.entries.map(\.id) }, [[3], [2, 1]])
     }
 
+    func testStatementTimeAlwaysHasTwoDigitHour() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "America/Sao_Paulo"))
+        for (iso, text) in [("2026-12-25T12:00:00Z", "09:00"), ("2026-12-25T03:00:00Z", "00:00"),
+                            ("2026-12-25T18:05:00Z", "15:05")] {
+            let date = try XCTUnwrap(ISO8601DateFormatter().date(from: iso))
+            XCTAssertEqual(DateFormatting.formatTime(date, timeZone: zone), text)
+        }
+    }
+
     func testShortIdKeepsTheEnd() throws {
         let id = try XCTUnwrap(UUID(uuidString: "10000000-0000-0000-0000-00000000ABCD"))
         XCTAssertEqual(AttemptText.shortId(id), "…abcd")

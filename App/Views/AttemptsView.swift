@@ -254,9 +254,11 @@ struct DiagnosisSection: View {
                 HStack {
                     ShareLink("Compartilhar", item: draft.plainText).accessibilityIdentifier("diagnosis.draft.share")
                     Spacer()
-                    Button("Descartar", role: .destructive) { model.discardDraft() }
-                        .tint(.textNegative)
-                        .accessibilityIdentifier("diagnosis.draft.discard")
+                    // A cor vai no rótulo: com `role: .destructive`, o `tint` não vale e o vermelho do sistema fica em 3,57.
+                    Button(role: .destructive) { model.discardDraft() } label: {
+                        Text("Descartar").foregroundStyle(.textNegative)
+                    }
+                    .accessibilityIdentifier("diagnosis.draft.discard")
                 }
                 .buttonStyle(.borderless)
             }

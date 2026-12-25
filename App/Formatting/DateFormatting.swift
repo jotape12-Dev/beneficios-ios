@@ -9,8 +9,10 @@ enum DateFormatting {
         return formatter
     }()
 
-    static func formatTime(_ date: Date) -> String {
-        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: Locale(identifier: "pt_BR")))
+    /// Sempre `hh:mm`, com zero à esquerda.
+    static func formatTime(_ date: Date, timeZone: TimeZone = .current) -> String {
+        date.formatted(Date.FormatStyle(locale: Locale(identifier: "pt_BR"), timeZone: timeZone)
+            .hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
     }
 
     static func formatDay(_ date: Date, timeZone: TimeZone = .current) -> String {
