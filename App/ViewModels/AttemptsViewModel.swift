@@ -24,14 +24,18 @@ final class AttemptsViewModel {
     let diagnosis: DiagnosisRunner?
     /// Alternativas próximas (nil = serviço não configurado).
     let merchants: (any MerchantsAPI)?
+    /// Relato de recusa (nil = serviço não configurado).
+    private let reports: (any ReportsAPI)?
     private let locationFactory: @MainActor () -> LocationProviding
 
     init(api: any AttemptsAPI, diagnosis: DiagnosisRunner?, merchants: (any MerchantsAPI)? = nil,
+         reports: (any ReportsAPI)? = nil,
          location: @escaping @MainActor () -> LocationProviding = { CoreLocationProvider() },
          pageSize: Int = 20, onSessionExpired: @escaping () -> Void) {
         self.api = api
         self.diagnosis = diagnosis
         self.merchants = merchants
+        self.reports = reports
         self.locationFactory = location
         self.pageSize = pageSize
         self.onSessionExpired = onSessionExpired
@@ -92,6 +96,10 @@ final class AttemptsViewModel {
                 AlternativesViewModel(category: category, api: merchants, location: factory(), onSessionExpired: expired)
             }
         }
+        if let reports {
+            let expired = onSessionExpired
+            detail.reportFactory = { ReportViewModel(header: $0, api: reports, onSessionExpired: expired) }
+        }
         return detail
     }
 
@@ -130,6 +138,7 @@ final class AttemptDetailViewModel {
     let diagnosis: DiagnosisViewModel?
     /// Fábrica de alternativas por categoria (nil = serviço não configurado).
     var alternativesFactory: (@MainActor (String) -> AlternativesViewModel)?
+    var reportFactory: (@MainActor (Header) -> ReportViewModel)?
 
     init(summary: AttemptSummary, api: any AttemptsAPI, diagnosis: DiagnosisRunner?, onSessionExpired: @escaping () -> Void) {
         self.summary = summary
@@ -161,6 +170,12 @@ final class AttemptDetailViewModel {
         guard let factory = alternativesFactory, let h = header, h.status == .declined, h.reason == .categoryMismatch else { return nil }
         let category = h.walletCategory
         return { factory(category) }
+    }
+
+    /// Relato só para recusa recente por categoria, sempre da tentativa EM FOCO.
+    var makeReport: (@MainActor () -> ReportViewModel)? {
+        guard let factory = reportFactory, let h = header, ReportViewModel.canReport(h) else { return nil }
+        return { factory(h) }
     }
 
     /// Troca o foco IMEDIATAMENTE (a tela deixa de mostrar a tentativa anterior); o carregamento vem depois.
