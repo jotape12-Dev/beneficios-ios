@@ -122,6 +122,7 @@ public struct DiagnosisCandidate: Codable, Equatable, Identifiable, Sendable {
 public enum DiagnosisEvidence: Codable, Equatable, Sendable {
     case decision(id: String, fields: [String])
     case policy(id: String, document: String, version: String, section: String)
+    case statement(BalanceStatement)
     case unrecognized(type: String)
 
     private enum Keys: String, CodingKey { case type, id, fields, document, version, section }
@@ -135,6 +136,8 @@ public enum DiagnosisEvidence: Codable, Equatable, Sendable {
         case "POLICY":
             self = .policy(id: try c.decode(String.self, forKey: .id), document: try c.decode(String.self, forKey: .document),
                            version: try c.decode(String.self, forKey: .version), section: try c.decode(String.self, forKey: .section))
+        case "STATEMENT":
+            self = .statement(try BalanceStatement(from: decoder))
         default:
             self = .unrecognized(type: type)
         }
@@ -148,6 +151,8 @@ public enum DiagnosisEvidence: Codable, Equatable, Sendable {
         case .policy(let id, let document, let version, let section):
             try c.encode("POLICY", forKey: .type); try c.encode(id, forKey: .id)
             try c.encode(document, forKey: .document); try c.encode(version, forKey: .version); try c.encode(section, forKey: .section)
+        case .statement(let statement):
+            try c.encode("STATEMENT", forKey: .type); try statement.encode(to: encoder)
         case .unrecognized(let type):
             try c.encode(type, forKey: .type)
         }
@@ -321,6 +326,11 @@ public struct DiagnosisRequest: Equatable, Sendable {
     public static func forAttempt(_ id: UUID, question: String? = nil) throws -> DiagnosisRequest {
         let q = question?.trimmingCharacters(in: .whitespacesAndNewlines)
         return try DiagnosisRequest(question: (q?.isEmpty ?? true) ? defaultQuestion : q!, selector: .attempt(id))
+    }
+
+    /// Sem seletor: com tentativa ou filtros, o serviço responde sobre a compra.
+    public static func aboutBalance() throws -> DiagnosisRequest {
+        try DiagnosisRequest(question: "Por que meu saldo mudou?")
     }
 
     /// Data civil de `date` no fuso do serviço (não no fuso do aparelho).

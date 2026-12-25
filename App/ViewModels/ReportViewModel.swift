@@ -22,6 +22,8 @@ final class ReportViewModel {
     var text = ""
     private(set) var state: State = .editing
     private(set) var errorMessage: String?
+    /// Enviar de novo daria a mesma recusa.
+    private(set) var isClosed = false
 
     init(header: AttemptDetailViewModel.Header, api: any ReportsAPI, onSessionExpired: @escaping () -> Void) {
         self.header = header
@@ -53,7 +55,7 @@ final class ReportViewModel {
     }
 
     func confirm() async {
-        guard case .reviewing(let report) = state else { return }
+        guard case .reviewing(let report) = state, !isClosed else { return }
         errorMessage = nil
         state = .sending(report)
         do {
@@ -61,6 +63,10 @@ final class ReportViewModel {
             text = ""
         } catch ReportError.alreadyReported {
             state = .alreadyReported
+        } catch ReportError.notAccepted(let message) {
+            state = .reviewing(report)
+            errorMessage = message
+            isClosed = true
         } catch {
             state = .reviewing(report)
             if ErrorMessageMapper.isSessionExpired(error) { onSessionExpired(); return }
@@ -77,7 +83,7 @@ enum ReportText {
         switch error as? ReportError {
         case .invalidLength?: return "Escreva de 10 a 500 caracteres."
         case .sensitiveText?: return "Não informe códigos, senhas ou números de cartão. Reescreva o relato."
-        case .refused(let message)?: return message
+        case .refused(let message)?, .notAccepted(let message)?: return message
         case .alreadyReported?: return "Você já enviou um relato sobre esta loja hoje."
         case .rateLimited?: return "Muitos envios seguidos. O relato não foi enviado. Aguarde um minuto."
         case .unavailable?: return "O serviço de relatos está indisponível. O relato não foi enviado."

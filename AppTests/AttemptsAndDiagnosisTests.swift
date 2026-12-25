@@ -7,10 +7,12 @@ final class FakeDiagnosisAPI: DiagnosisAPI, @unchecked Sendable {
     private let lock = NSLock()
     private var queue: [Result<DiagnosisResponse, Error>] = []
     private var _requests: [DiagnosisRequest] = []
+    private var _streamCount = 0
     var gate: (@Sendable () async -> Void)?
 
     func enqueue(_ r: Result<DiagnosisResponse, Error>) { lock.withLock { queue.append(r) } }
     var requests: [DiagnosisRequest] { lock.withLock { _requests } }
+    var streamCount: Int { lock.withLock { _streamCount } }
 
     func diagnose(_ request: DiagnosisRequest) async throws -> DiagnosisResponse {
         let (r, g) = lock.withLock { () -> (Result<DiagnosisResponse, Error>, (@Sendable () async -> Void)?) in
@@ -22,7 +24,8 @@ final class FakeDiagnosisAPI: DiagnosisAPI, @unchecked Sendable {
     }
 
     func diagnoseStream(_ request: DiagnosisRequest) -> AsyncThrowingStream<DiagnosisStreamEvent, Error> {
-        AsyncThrowingStream { $0.finish(throwing: DiagnosisError.streamUnavailable) }
+        lock.withLock { _streamCount += 1 }
+        return AsyncThrowingStream { $0.finish(throwing: DiagnosisError.streamUnavailable) }
     }
 
     func candidateAttempts(_ query: AttemptQuery) async throws -> DiagnosisAttemptsPage { throw DiagnosisError.network }

@@ -213,8 +213,16 @@ struct DiagnosisSection: View {
 
     @ViewBuilder
     private func answer(_ r: DiagnosisResponse) -> some View {
-        Text(r.message).font(.body.weight(.semibold))
+        if let statement = r.statement, !statement.complete { IncompleteStatementNotice() }
+        DiagnosisMessage(text: r.message)
             .accessibilityIdentifier("diagnosis.message")
+        if let statement = r.statement {
+            ForEach(Array(statement.wallets.enumerated()), id: \.offset) { _, wallet in
+                Text(StatementText.wallet(wallet)).font(.headline)
+                StatementMovements(wallet: wallet)
+            }
+            Text(StatementText.footer(asOf: r.asOf)).font(.footnote).foregroundStyle(.secondary)
+        }
         if r.outcome == .needsSelection {
             ForEach(r.candidates) { c in
                 Button {

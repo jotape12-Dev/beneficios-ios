@@ -59,7 +59,7 @@ struct ReportView: View {
                 HStack { ProgressView(); Text("Enviando o relato…") }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("report.sending")
-            } else {
+            } else if !model.isClosed {
                 Button("Enviar relato") { Task { await model.confirm() } }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("report.send")
@@ -67,9 +67,9 @@ struct ReportView: View {
                     .accessibilityIdentifier("report.edit")
             }
         } header: {
-            Text("Revise antes de enviar")
+            Text(model.isClosed ? "Relato não enviado" : "Revise antes de enviar")
         } footer: {
-            Text(ReportText.whatIsKept).accessibilityIdentifier("report.kept")
+            if !model.isClosed { Text(ReportText.whatIsKept).accessibilityIdentifier("report.kept") }
         }
     }
 }

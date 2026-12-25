@@ -231,6 +231,12 @@ public struct DiagnosisRunner: Sendable {
         self.streaming = streaming
     }
 
+    /// Uma consulta pela rota normal, sem stream e sem refazer em caso de falha. Um 401 ainda segue a política
+    /// de sessão: renova e repete, porque o serviço não chegou a atender o pedido.
+    public func runOnce(_ request: DiagnosisRequest) async throws -> DiagnosisResponse {
+        try await api.diagnose(request)
+    }
+
     public func run(_ request: DiagnosisRequest,
                     onProgress: @Sendable () async -> Void = {}) async throws -> DiagnosisResponse {
         guard streaming else { return try await api.diagnose(request) }

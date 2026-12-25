@@ -38,6 +38,18 @@ Quando a recusa foi por categoria e tem até 3 dias, o colaborador também pode 
 
 Capturas do simulador com dados fictícios. O diagnóstico depende da [API com evidência de tentativas](https://github.com/jotape12-Dev/beneficios-api) e do serviço [Benefits Intelligence](https://github.com/jotape12-Dev/benefits-intelligence), que roda localmente (`DIAGNOSIS_BASE_URL` em `Config/Debug.xcconfig`, padrão `http://localhost:18000`). A instância pública de demonstração da API foi atualizada em 21/12/2026 e já expõe a evidência de tentativas; o diagnóstico em si continua exigindo o Benefits Intelligence local. As limitações e os resultados medidos estão no README do Benefits Intelligence.
 
+## Por que meu saldo mudou?
+
+Em **Minha carteira**, abaixo dos saldos, **Por que meu saldo mudou?** consulta o Benefits Intelligence e mostra a resposta dele: o texto e, por carteira, cada crédito, compra e estorno dos últimos 7 dias, com data, valor e a compra que o estorno devolveu. A entrada só aparece com `DIAGNOSIS_BASE_URL` configurada.
+
+- **O app não calcula.** Saldos, somas e ordem são os da resposta. Datas aparecem no horário de São Paulo, como no texto do serviço. A tela Minha carteira usa o fuso do aparelho.
+- **Uma consulta por toque.** Abrir a tela pergunta uma vez, sem valor, data nem compra. Se falhar, o app não refaz sozinho: mostra o erro e **Tentar novamente**. A exceção é a sessão vencida: o app a renova e repete a consulta que o serviço recusou com 401.
+- **Limites da resposta à vista.** "Lista incompleta" aparece antes do texto. Se o serviço não conseguiu conferir o saldo com o extrato, a tela mostra esse aviso no lugar de números.
+- **Serviço antigo.** Um BI anterior a `bf24fae` entende a pergunta como sendo sobre uma compra. O app avisa que o ambiente ainda não responde sobre saldo.
+- **Privacidade.** A resposta fica só na memória da tela. O app não a grava nem registra em log.
+
+**Não medido.** Esta classe de pergunta não passou por avaliação de acerto. O botão envia sempre a mesma frase, reconhecida por regra. Escrita de outro jeito em **Perguntar sobre uma compra**, a pergunta pode não ser reconhecida.
+
 ## O que é / o que não é
 
 | É | Não é |
@@ -123,6 +135,17 @@ TEST_RUNNER_CONFIRMATION_LOCAL_URL=http://127.0.0.1:19761 \
   -destination 'platform=iOS Simulator,name=iPhone 17' \
   -only-testing:UITests/ConfirmationUITests -parallel-testing-enabled NO
 ```
+
+### Testes de interface do saldo e do relato
+
+Estes testes dependem de uma demo local e só rodam quando ela é declarada. Sem a variável, são pulados. Com ela, qualquer dado que falte é falha.
+
+| Teste | Demo no Benefits Intelligence | Variável |
+|---|---|---|
+| `UITests/BalanceChangeUITests` | `make demo-ios` | `TEST_RUNNER_SALDO_DEMO=1` |
+| `UITests/ReportUITests` | `RELATO=app make demo-ciclo`, à espera do envio | `TEST_RUNNER_RELATO_DEMO=1` |
+
+Informe os endereços em `TEST_RUNNER_BENEFICIOS_API_BASE_URL` e `TEST_RUNNER_BENEFICIOS_DIAGNOSIS_BASE_URL`. Os testes do saldo comparam a aparência da tela com a declarada: para o modo escuro, use `xcrun simctl ui <simulador> appearance dark` e `TEST_RUNNER_SALDO_ESCURO=1`. Um simulador recém-criado pode precisar reiniciar para aplicar a aparência.
 
 ## CI
 

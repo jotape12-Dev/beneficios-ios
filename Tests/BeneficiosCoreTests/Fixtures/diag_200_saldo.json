@@ -1,0 +1,166 @@
+{
+  "_meta": {
+    "endpoint": "POST /v1/diagnoses",
+    "status": 200,
+    "contentType": "application/json",
+    "serviceSha": "bf24fae",
+    "notes": "Titular com crédito, compra e estorno."
+  },
+  "body": {
+    "requestId": "35584825-735a-4986-8e94-30ff1f320114",
+    "outcome": "EXPLAINED",
+    "attemptId": null,
+    "status": null,
+    "reasonCode": null,
+    "asOf": "2026-12-25T14:04:52.136369Z",
+    "message": "Suas carteiras desde o início de 18/12:\nAlimentação: de R$ 0,00 para R$ 350,00.\n+ R$ 350,00 em 1 crédito.\nRefeição: de R$ 0,00 para R$ 261,00.\n+ R$ 624,00 em 3 créditos · − R$ 437,68 em 6 compras · + R$ 74,68 em 3 estornos.\n2 estornos de R$ 12,34 em 25/12 devolveram compras de 25/12 em Restaurante Oeste 13 (nome fictício da demo).\nO estorno de R$ 50,00 em 25/12 devolveu a compra de 25/12 em Restaurante Oeste 13 (nome fictício da demo).\nRecusas e compras pendentes não mudam o saldo.",
+    "nextAction": "VIEW_WALLET",
+    "evidence": [
+      {
+        "id": "wallet-statement",
+        "type": "STATEMENT",
+        "since": "2026-12-18T00:00:00-03:00",
+        "complete": true,
+        "wallets": [
+          {
+            "walletCategory": "alimentação",
+            "openingCents": 0,
+            "currentCents": 35000,
+            "movements": [
+              {
+                "entryId": 1,
+                "kind": "CREDIT",
+                "amountCents": 35000,
+                "occurredAt": "2026-12-25T14:03:15.824975Z",
+                "demoShopName": null,
+                "reversedEntryId": null,
+                "reversedOccurredAt": null
+              }
+            ]
+          },
+          {
+            "walletCategory": "refeição",
+            "openingCents": 0,
+            "currentCents": 26100,
+            "movements": [
+              {
+                "entryId": 13,
+                "kind": "REVERSAL",
+                "amountCents": 1234,
+                "occurredAt": "2026-12-25T14:04:52.130146Z",
+                "demoShopName": "Restaurante Oeste 13",
+                "reversedEntryId": 12,
+                "reversedOccurredAt": "2026-12-25T14:04:52.123907Z"
+              },
+              {
+                "entryId": 12,
+                "kind": "PURCHASE",
+                "amountCents": 1234,
+                "occurredAt": "2026-12-25T14:04:52.123907Z",
+                "demoShopName": "Restaurante Oeste 13",
+                "reversedEntryId": null,
+                "reversedOccurredAt": null
+              },
+              {
+                "entryId": 11,
+                "kind": "REVERSAL",
+                "amountCents": 1234,
+                "occurredAt": "2026-12-25T14:04:07.269862Z",
+                "demoShopName": "Restaurante Oeste 13",
+                "reversedEntryId": 10,
+                "reversedOccurredAt": "2026-12-25T14:04:07.260167Z"
+              },
+              {
+                "entryId": 10,
+                "kind": "PURCHASE",
+                "amountCents": 1234,
+                "occurredAt": "2026-12-25T14:04:07.260167Z",
+                "demoShopName": "Restaurante Oeste 13",
+                "reversedEntryId": null,
+                "reversedOccurredAt": null
+              },
+              {
+                "entryId": 9,
+                "kind": "PURCHASE",
+                "amountCents": 8200,
+                "occurredAt": "2026-12-25T14:03:16.187990Z",
+                "demoShopName": "Restaurante Oeste 13",
+                "reversedEntryId": null,
+                "reversedOccurredAt": null
+              },
+              {
+                "entryId": 8,
+                "kind": "PURCHASE",
+                "amountCents": 8100,
+                "occurredAt": "2026-12-25T14:03:16.155735Z",
+                "demoShopName": "Restaurante Oeste 13",
+                "reversedEntryId": null,
+                "reversedOccurredAt": null
+              },
+              {
+                "entryId": 7,
+                "kind": "REVERSAL",
+                "amountCents": 5000,
+                "occurredAt": "2026-12-25T14:03:16.108927Z",
+                "demoShopName": "Restaurante Oeste 13",
+                "reversedEntryId": 6,
+                "reversedOccurredAt": "2026-12-25T14:03:16.095512Z"
+              },
+              {
+                "entryId": 6,
+                "kind": "PURCHASE",
+                "amountCents": 5000,
+                "occurredAt": "2026-12-25T14:03:16.095512Z",
+                "demoShopName": "Restaurante Oeste 13",
+                "reversedEntryId": null,
+                "reversedOccurredAt": null
+              },
+              {
+                "entryId": 5,
+                "kind": "PURCHASE",
+                "amountCents": 20000,
+                "occurredAt": "2026-12-25T14:03:16.061978Z",
+                "demoShopName": "Restaurante Oeste 13",
+                "reversedEntryId": null,
+                "reversedOccurredAt": null
+              },
+              {
+                "entryId": 4,
+                "kind": "CREDIT",
+                "amountCents": 50000,
+                "occurredAt": "2026-12-25T14:03:15.974385Z",
+                "demoShopName": null,
+                "reversedEntryId": null,
+                "reversedOccurredAt": null
+              },
+              {
+                "entryId": 3,
+                "kind": "CREDIT",
+                "amountCents": 10000,
+                "occurredAt": "2026-12-25T14:03:15.938353Z",
+                "demoShopName": null,
+                "reversedEntryId": null,
+                "reversedOccurredAt": null
+              },
+              {
+                "entryId": 2,
+                "kind": "CREDIT",
+                "amountCents": 2400,
+                "occurredAt": "2026-12-25T14:03:15.906572Z",
+                "demoShopName": null,
+                "reversedEntryId": null,
+                "reversedOccurredAt": null
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "mode": "RULES",
+    "realModelStages": [],
+    "candidates": [],
+    "candidatesHasMore": false,
+    "candidatesNextCursor": null,
+    "supportDraft": null
+  }
+}

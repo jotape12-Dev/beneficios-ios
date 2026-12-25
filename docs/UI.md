@@ -47,6 +47,12 @@ Rótulos em campos e botões, Dynamic Type nativo. Nos tamanhos de acessibilidad
 
 Sem auditoria completa de VoiceOver nem teste em aparelho real (limite declarado). O iOS ainda corta, com letra grande, o texto dentro de campos de uma linha e o texto de exemplo da pergunta opcional.
 
+## Mudança no saldo
+Mensagens em `DiagnosisText.balanceErrorMessage`: as comuns falam de compra. Na resposta de várias linhas, só a primeira fica em destaque. Tipo de movimento desconhecido aparece como "Outro movimento", sem sinal. Identificadores: `collaborator.balanceChange`, `balanceChange.{progress,message,footer,unanswered,unsupported,error,askAgain}`, `statement.{incomplete,movement.<id>}`.
+
+## Relato
+Recusa 403 ou 404 (ambiente sem relatos, perfil, tentativa) encerra o envio: o texto fica na tela, sem "Enviar relato" e "Editar". Recusa 422 permite reescrever.
+
 ## Estorno
 Ação financeira irreversível: botão "Estornar" (histórico, sessão e por ID) pede confirmação em alerta. Há um só estorno em andamento por vez em todo o caixa, enviado no máximo uma vez por toque. Após um 401, o app renova a sessão e pede um novo toque. Rede, 5xx e resposta ilegível: "Não foi possível confirmar o estorno. Atualize o histórico de vendas antes de tentar de novo."
 
