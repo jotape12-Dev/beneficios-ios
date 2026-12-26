@@ -40,6 +40,19 @@ final class CreditReviewTests: XCTestCase {
         XCTAssertNil(vm.review)
     }
 
+    /// Crédito não tem estorno: a mesma conferência vale um envio só, mesmo que o botão dispare duas vezes.
+    func testConfirmingTheSameReviewTwiceSendsOnce() async {
+        let api = MockBeneficiosAPI()
+        api.enqueueCredit(.success(receipt()))
+        api.enqueueCredit(.success(receipt()))
+        let vm = model(api)
+        await vm.requestCredit()
+        let review = vm.review!
+        await vm.confirmReview(review)
+        await vm.confirmReview(review)
+        XCTAssertEqual(api.recordedCredits.count, 1)
+    }
+
     /// Resultado incerto: repetir vai direto, com a mesma chave. Outro crédito continua pedindo o aviso.
     func testRetryAfterUncertainResultKeepsTheKeyAndSkipsReview() async {
         let api = MockBeneficiosAPI()

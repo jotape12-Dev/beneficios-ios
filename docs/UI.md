@@ -20,7 +20,7 @@ Chave nasce na primeira tentativa e é reutilizada em 503, rede, 5xx e resposta 
 Limite: se o resultado for incerto e o usuário alterar o valor e depois voltar ao original, a chave é nova e pode haver compra duplicada real.
 
 ## Idempotência (crédito do RH)
-**Conferir antes de creditar.** "Revisar crédito" abre uma folha com o valor, o identificador completo da carteira e o aviso de que crédito não tem estorno; só "Creditar R$ …" envia, e envia o que a folha mostra, mesmo que os campos mudem. "Cancelar" ou fechar a folha não envia nada. Com um resultado incerto, "Tentar novamente" reenvia direto, com a mesma chave.
+**Conferir antes de creditar.** "Revisar crédito" abre uma folha com o valor, o identificador completo da carteira e o aviso de que crédito não tem estorno; só "Creditar R$ …" envia, e envia o que a folha mostra, mesmo que os campos mudem. "Cancelar" ou fechar a folha não envia nada. Limitação: com um crédito incerto pendente, um crédito diferente não passa pela folha; vale o alerta "O crédito anterior pode ter sido feito", que mostra o valor e só o final da carteira. Com um resultado incerto, "Tentar novamente" reenvia direto, com a mesma chave.
 
 Mesma regra de reenvio, com a chave guardada por carteira e valor na memória da sessão (`HRViewModel`). Voltar a um crédito incerto, mesmo após enviar outro, reutiliza a chave dele. Enviar um crédito diferente com um incerto abre o alerta "O crédito anterior pode ter sido feito": **Voltar ao anterior** só preenche os campos, **Creditar mesmo assim** envia o que o alerta mostrou e **Cancelar** não envia. O aviso do crédito incerto continua na tela após o sucesso de outro.
 Limite: sair da conta, perder a sessão ou fechar o app descarta as chaves.

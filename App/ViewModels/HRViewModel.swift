@@ -88,8 +88,9 @@ final class HRViewModel {
         review = Credit(carteiraId: carteiraId, valorCentavos: valorCentavos)
     }
 
-    /// Envia o que a conferência mostrou, não o que estiver nos campos.
+    /// Envia o que a conferência mostrou, não o que estiver nos campos. Cada conferência vale um envio só.
     func confirmReview(_ confirmed: Credit) async {
+        guard review == confirmed else { return }
         review = nil
         guard !isSubmitting else { return }
         await send(confirmed)

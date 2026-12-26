@@ -202,8 +202,10 @@ private struct AttemptHeader: View {
                 .accessibilityIdentifier("attempt.amount")
             Text(AttemptText.merchant(merchantId))
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel("Local: \(AttemptText.merchant(merchantId))")
             Text(DateFormatting.formatPtBR(occurredAt)).font(.subheadline).foregroundStyle(.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel("Quando: \(DateFormatting.formatPtBR(occurredAt))")
                 .accessibilityIdentifier("attempt.occurredAt")
         }
         .padding(.vertical, 4)
