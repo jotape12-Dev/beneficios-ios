@@ -143,9 +143,10 @@ Estes testes dependem de uma demo local e só rodam quando ela é declarada. Sem
 
 | Teste | Demo no Benefits Intelligence | Variável |
 |---|---|---|
-| `UITests/SearchContinuationUITests` | Nenhum: o próprio teste responde pelo Java e pelo BI | Nenhuma |
 | `UITests/BalanceChangeUITests` | `make demo-ios` | `TEST_RUNNER_SALDO_DEMO=1` |
 | `UITests/ReportUITests` | `RELATO=app make demo-ciclo`, à espera do envio | `TEST_RUNNER_RELATO_DEMO=1` |
+
+`UITests/SearchContinuationUITests` não precisa de demo nem de variável: o próprio teste responde pelo Java e pelo BI.
 
 Informe os endereços em `TEST_RUNNER_BENEFICIOS_API_BASE_URL` e `TEST_RUNNER_BENEFICIOS_DIAGNOSIS_BASE_URL`. Os testes do saldo comparam a aparência da tela com a declarada: para o modo escuro, use `xcrun simctl ui <simulador> appearance dark` e `TEST_RUNNER_SALDO_ESCURO=1`. Um simulador recém-criado pode precisar reiniciar para aplicar a aparência.
 
