@@ -63,7 +63,8 @@ final class BalanceChangeUITests: XCTestCase {
         let password = app.secureTextFields["login.password"]
         password.tap(); password.typeText("password")
         app.buttons["login.submit"].tap()
-        XCTAssertTrue(app.buttons["collaborator.confirmations"].waitForExistence(timeout: 15))
+        // Os saldos são o primeiro bloco: com letra grande, o resto ainda não foi desenhado.
+        XCTAssertTrue(element("collaborator.wallet.ALIMENTACAO").waitForExistence(timeout: 15))
     }
 
     private func openBalanceChange(expecting id: String = "balanceChange.message") {

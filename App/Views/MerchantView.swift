@@ -18,17 +18,21 @@ struct MerchantView: View {
         Form {
             Section {
                 walletLayout {
-                    TextField("ID da carteira (UUID)", text: $model.walletIdInput)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .font(.body.monospaced())
-                        .accessibilityLabel("Identificador da carteira")
-                        .accessibilityIdentifier("merchant.walletId")
+                    LabeledField("Carteira do cliente") {
+                        TextField("00000000-0000-…", text: $model.walletIdInput)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .font(.body.monospaced())
+                            .accessibilityLabel("Identificador da carteira")
+                            .accessibilityIdentifier("merchant.walletId")
+                    }
                     PasteButton(payloadType: String.self) { strings in
                         if let text = strings.first { model.pasteWallet(text) }
                     }
                     .accessibilityLabel("Colar identificador da carteira")
                     .accessibilityIdentifier("merchant.pasteWallet")
+                    // O texto do botão do sistema é branco: o azul claro do escuro não serve de fundo.
+                    .tint(.actionFill)
                 }
                 if let id = model.walletIdToCheck {
                     WalletIdCheck(id: id, identifier: "merchant.walletFull")
@@ -37,24 +41,25 @@ struct MerchantView: View {
                     Text(help).font(.footnote).foregroundStyle(.textWarning)
                         .accessibilityIdentifier("merchant.walletHelp")
                 }
-                TextField("Valor (ex.: 25,50)", text: $model.amountInput)
-                    .keyboardType(.decimalPad)
-                    .minimumScaleFactor(MoneyText.minimumScale)
-                    .accessibilityLabel("Valor em reais")
-                    .accessibilityIdentifier("merchant.amount")
+                LabeledField("Valor (R$)") {
+                    TextField("Ex.: 25,50", text: $model.amountInput)
+                        .keyboardType(.decimalPad)
+                        .minimumScaleFactor(MoneyText.minimumScale)
+                        .accessibilityLabel("Valor em reais")
+                        .accessibilityIdentifier("merchant.amount")
+                }
                 if let help = model.amountHelp {
                     Text(help).font(.footnote).foregroundStyle(.textWarning)
                         .accessibilityIdentifier("merchant.amountHelp")
                 }
-                Button {
+                PrimaryButton(title: model.canRetrySameKey ? "Tentar novamente" : "Cobrar", busyLabel: "Enviando compra",
+                              isBusy: model.isSubmittingPurchase, isEnabled: model.canSubmitPurchase,
+                              missing: FormHint.walletAndAmount(wallet: model.walletIdToCheck != nil,
+                                                                amount: (Money.parse(model.amountInput) ?? 0) > 0),
+                              identifier: "merchant.submit") {
                     dismissKeyboard()
                     Task { await model.submitPurchase() }
-                } label: {
-                    if model.isSubmittingPurchase { ProgressView().accessibilityLabel("Enviando compra") }
-                    else { Text(model.canRetrySameKey ? "Tentar novamente" : "Cobrar") }
                 }
-                .disabled(!model.canSubmitPurchase)
-                .accessibilityIdentifier("merchant.submit")
             } header: {
                 SectionTitle("Nova compra")
             }
@@ -193,7 +198,7 @@ private struct MerchantConfirmation: View {
                             dismissKeyboard()
                             Task { await model.confirm(id: item.id, code: input) }
                         }
-                        .buttonStyle(.borderedProminent)
+                        .filledButton()
                         .disabled(!MerchantViewModel.validCode(code) || model.isSubmittingPurchase)
                         .accessibilityIdentifier("merchant.confirm")
                     }

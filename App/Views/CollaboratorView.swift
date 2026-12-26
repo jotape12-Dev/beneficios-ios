@@ -4,24 +4,30 @@ import BeneficiosCore
 struct CollaboratorView: View {
     @Bindable var model: CollaboratorViewModel
     var attempts: AttemptsViewModel?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         List {
-            NavigationLink {
-                ConfirmationsView(model: model)
-            } label: {
-                Label("Confirmações", systemImage: "lock.shield")
-            }
-            .accessibilityIdentifier("collaborator.confirmations")
-            if let attempts {
+            // Só aparece quando há pendência: tem prazo e, depois dos saldos, ficaria fora da tela.
+            if let notice = model.pendingNotice {
                 Section {
                     NavigationLink {
-                        AttemptsListView(model: attempts)
+                        ConfirmationsView(model: model)
                     } label: {
-                        Label("Tentativas recentes", systemImage: "list.bullet.rectangle")
+                        // Nos tamanhos de acessibilidade o recuo do ícone quebra as palavras: ele vai para cima.
+                        let layout = dynamicTypeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                            : AnyLayout(HStackLayout(spacing: 12))
+                        layout {
+                            Image(systemName: "clock").foregroundStyle(.textWarning)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(notice.title).font(.headline)
+                                Text(notice.deadline).font(.subheadline).foregroundStyle(.textSecondary)
+                            }
+                        }
                     }
-                    .accessibilityHint("Compras aprovadas, recusadas e pendentes, independente do extrato")
-                    .accessibilityIdentifier("collaborator.attempts")
+                    .accessibilityIdentifier("collaborator.pendingNotice")
                 }
             }
             Section {
@@ -64,6 +70,23 @@ struct CollaboratorView: View {
             } header: {
                 SectionTitle("Saldos")
             }
+            Section {
+                NavigationLink {
+                    ConfirmationsView(model: model)
+                } label: {
+                    Label("Confirmações", systemImage: "lock.shield")
+                }
+                .accessibilityIdentifier("collaborator.confirmations")
+                if let attempts {
+                    NavigationLink {
+                        AttemptsListView(model: attempts)
+                    } label: {
+                        Label("Tentativas recentes", systemImage: "list.bullet.rectangle")
+                    }
+                    .accessibilityHint("Compras aprovadas, recusadas e pendentes, independente do extrato")
+                    .accessibilityIdentifier("collaborator.attempts")
+                }
+            }
             if let balanceChange = attempts?.makeBalanceChange() {
                 Section {
                     NavigationLink {
@@ -78,8 +101,19 @@ struct CollaboratorView: View {
             statement
         }
         .screenTitle("Minha carteira")
-        .refreshable { await model.loadInitial() }
+        .refreshable {
+            await model.loadInitial()
+            await model.loadPendingNotice()
+        }
         .task { await model.loadInitial() }
+        // Volta a consultar ao reaparecer e ao voltar para o app.
+        .task(id: phase) { if phase == .active { await model.loadPendingNotice() } }
+        // Some quando o prazo mais próximo acaba.
+        .task(id: model.pendingNotice?.expiresAt) {
+            guard let expiresAt = model.pendingNotice?.expiresAt else { return }
+            do { try await Task.sleep(for: .seconds(max(0, expiresAt.timeIntervalSinceNow))) } catch { return }
+            await model.loadPendingNotice()
+        }
     }
 
     /// Um bloco por dia, na ordem do serviço. O título "Extrato" abre o primeiro.

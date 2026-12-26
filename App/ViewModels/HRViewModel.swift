@@ -5,7 +5,8 @@ import BeneficiosCore
 @MainActor
 @Observable
 final class HRViewModel {
-    struct Credit: Equatable {
+    struct Credit: Equatable, Identifiable {
+        var id: String { "\(carteiraId.lowercasedString)-\(valorCentavos)" }
         let carteiraId: UUID
         let valorCentavos: Int64
 
@@ -26,6 +27,8 @@ final class HRViewModel {
     /// Créditos sem resultado conhecido, na ordem de envio, cada um com sua chave. Só na memória desta sessão.
     private var uncertain: [(credit: Credit, key: String)] = []
     private(set) var warning: Warning?
+    /// Crédito que espera a conferência do RH. Nada foi enviado.
+    private(set) var review: Credit?
     private let onSessionExpired: () -> Void
 
     var walletIdInput: String = ""
@@ -72,6 +75,28 @@ final class HRViewModel {
     var canSubmit: Bool {
         !isSubmitting && parsedWalletId != nil && parsedAmountCents != nil
     }
+
+    /// Toque no botão. Um crédito novo passa antes pela conferência. O resto segue direto para `submitCredit()`:
+    /// repetir um incerto usa a mesma chave, outro crédito com um incerto já abre o aviso, e campo inválido mostra o erro.
+    func requestCredit() async {
+        guard !isSubmitting else { return }
+        guard let carteiraId = parsedWalletId, let valorCentavos = parsedAmountCents, valorCentavos > 0,
+              uncertain.isEmpty else {
+            await submitCredit()
+            return
+        }
+        review = Credit(carteiraId: carteiraId, valorCentavos: valorCentavos)
+    }
+
+    /// Envia o que a conferência mostrou, não o que estiver nos campos. Cada conferência vale um envio só.
+    func confirmReview(_ confirmed: Credit) async {
+        guard review == confirmed else { return }
+        review = nil
+        guard !isSubmitting else { return }
+        await send(confirmed)
+    }
+
+    func cancelReview() { review = nil }
 
     /// Repetir um crédito incerto é seguro. Enviar outro não: o anterior pode ter entrado e não há estorno.
     /// Nesse caso nada é enviado até `confirmWarning()`.

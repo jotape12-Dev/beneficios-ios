@@ -32,7 +32,7 @@ final class CollaboratorJourneyUITests: XCTestCase {
         XCTAssertTrue(user.waitForExistence(timeout: 15))
         // Após logout o app mantém o usuário (só a senha é apagada); com texto grande o valor vem truncado.
         if !((user.value as? String) ?? "").hasPrefix("colaborador.demo@") {
-            replaceText(in: user, with: "colaborador.demo@example.invalid", placeholder: "Usuário")
+            replaceText(in: user, with: "colaborador.demo@example.invalid", placeholder: "nome@exemplo.com")
         }
         replaceText(in: app.secureTextFields["login.password"], with: "password", placeholder: "Senha")
         app.buttons["login.submit"].tap()
@@ -61,7 +61,7 @@ final class CollaboratorJourneyUITests: XCTestCase {
     private func login(as username: String, expect landmark: XCUIElement) {
         let user = app.textFields["login.username"]
         XCTAssertTrue(user.waitForExistence(timeout: 15))
-        replaceText(in: user, with: username, placeholder: "Usuário")
+        replaceText(in: user, with: username, placeholder: "nome@exemplo.com")
         replaceText(in: app.secureTextFields["login.password"], with: "password", placeholder: "Senha")
         app.buttons["login.submit"].tap()
         dismissSavePasswordSheet()

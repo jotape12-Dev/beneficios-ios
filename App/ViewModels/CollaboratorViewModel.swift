@@ -19,6 +19,29 @@ final class CollaboratorViewModel {
         }
     }
 
+    /// Resumo para o destaque na carteira. Só a quantidade e o prazo: os códigos não são guardados.
+    struct PendingNotice: Equatable {
+        let count: Int
+        let expiresAt: Date
+
+        var title: String {
+            count == 1 ? "1 compra a confirmar" : "\(count) compras a confirmar"
+        }
+        var deadline: String {
+            (count == 1 ? "Confirme até " : "A primeira vence às ")
+                + expiresAt.formatted(date: .omitted, time: .shortened)
+        }
+    }
+
+    private(set) var pendingNotice: PendingNotice?
+
+    /// Falha na consulta só esconde o destaque: a tela de Confirmações continua ao alcance e mostra o erro.
+    func loadPendingNotice() async {
+        let open = ((try? await loadConfirmations()) ?? []).map(\.expiraEm).filter { $0 > Date() }
+        guard !Task.isCancelled else { return }
+        pendingNotice = open.min().map { PendingNotice(count: open.count, expiresAt: $0) }
+    }
+
     private(set) var balances: [WalletBalance] = []
     var isLoadingBalances: Bool { balanceLoads > 0 }
     private(set) var balancesError: String?

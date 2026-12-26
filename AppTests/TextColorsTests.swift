@@ -26,8 +26,10 @@ final class TextColorsTests: XCTestCase {
             for (color, system) in colors {
                 let text = luminance(components(color, traits))
                 XCTAssertGreaterThanOrEqual(contrast(text, cell), 4.5)
-                if style == .dark { XCTAssertEqual(components(color, traits), components(system, traits)) }
-                else { XCTAssertGreaterThanOrEqual(contrast(text, screen), 4.5) }
+                if style == .dark {
+                    // A de ação é própria também no escuro; as demais são as do sistema.
+                    if color != .action { XCTAssertEqual(components(color, traits), components(system, traits)) }
+                } else { XCTAssertGreaterThanOrEqual(contrast(text, screen), 4.5) }
             }
         }
         // Só no claro: no escuro o secundário é o do sistema (translúcido).
@@ -36,7 +38,10 @@ final class TextColorsTests: XCTestCase {
         for background in [UIColor.secondarySystemGroupedBackground, .systemGroupedBackground] {
             XCTAssertGreaterThanOrEqual(contrast(secondary, luminance(components(background, light))), 4.5)
         }
-        // Texto branco do botão preenchido.
-        XCTAssertGreaterThanOrEqual(contrast(1, luminance(components(.action, light))), 4.5)
+        // Texto branco do botão preenchido, nos dois modos.
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let fill = luminance(components(.actionFill, UITraitCollection(userInterfaceStyle: style)))
+            XCTAssertGreaterThanOrEqual(contrast(1, fill), 4.5)
+        }
     }
 }
