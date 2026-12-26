@@ -158,12 +158,30 @@ final class SearchContinuationUITests: XCTestCase {
         app.buttons[title].tap()
     }
 
+    /// Arrasta só na área visível: no iPhone SE o teclado cobre metade da tela, e um arrasto sobre ele não rola a lista.
     @discardableResult
     private func reveal(_ target: XCUIElement) -> Bool {
         _ = target.waitForExistence(timeout: 3)
-        var n = 0
-        while !(target.exists && target.isHittable) && n < 10 { app.swipeUp(); n += 1 }
-        return target.exists && target.isHittable
+        for _ in 0..<20 where !isVisible(target) {
+            let top = app.navigationBars.firstMatch.frame.maxY + 10
+            point(visibleBottom - 10).press(forDuration: 0.05, thenDragTo: point(top))
+        }
+        return isVisible(target)
+    }
+
+    private var visibleBottom: CGFloat {
+        let keyboard = app.keyboards.firstMatch
+        // O painel do teclado começa acima das teclas, que é o que `frame` informa.
+        return (keyboard.exists ? min(keyboard.frame.minY, app.frame.maxY) : app.frame.maxY) - 40
+    }
+
+    private func isVisible(_ target: XCUIElement) -> Bool {
+        // O toque cai no centro.
+        target.exists && target.isHittable && target.frame.midY < visibleBottom
+    }
+
+    private func point(_ y: CGFloat) -> XCUICoordinate {
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: y))
     }
 
     private func capture(_ name: String) {
