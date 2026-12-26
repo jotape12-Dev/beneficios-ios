@@ -48,11 +48,31 @@ jobs:
             artifact: medicao-5
             scheme: BeneficiosUITests
             only: UITests/SearchContinuationUITests
-          - name: Filtro sem testes (deve falhar)
+          - name: Medição 6
             suite: interface
-            artifact: medicao-vazio
+            artifact: medicao-6
             scheme: BeneficiosUITests
-            only: UITests/NaoExiste
+            only: UITests/SearchContinuationUITests
+          - name: Medição 7
+            suite: interface
+            artifact: medicao-7
+            scheme: BeneficiosUITests
+            only: UITests/SearchContinuationUITests
+          - name: Medição 8
+            suite: interface
+            artifact: medicao-8
+            scheme: BeneficiosUITests
+            only: UITests/SearchContinuationUITests
+          - name: Medição 9
+            suite: interface
+            artifact: medicao-9
+            scheme: BeneficiosUITests
+            only: UITests/SearchContinuationUITests
+          - name: Medição 10
+            suite: interface
+            artifact: medicao-10
+            scheme: BeneficiosUITests
+            only: UITests/SearchContinuationUITests
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Selecionar Xcode 26.6
