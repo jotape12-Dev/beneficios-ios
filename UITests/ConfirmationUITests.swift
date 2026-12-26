@@ -62,8 +62,16 @@ final class ConfirmationUITests: XCTestCase {
         app.launchArguments = ["-uiTestResetSession"]
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launch()
-        enter(role + ".demo@example.invalid", in: app.textFields["login.username"])
-        enter("password", in: app.secureTextFields["login.password"])
+        // Na maior letra o teclado pode cobrir a senha: como a pessoa, avance com "próximo"
+        // (o app leva o foco e a rolagem até ela) em vez de tocar no campo.
+        enter(role + ".demo@example.invalid\n", in: app.textFields["login.username"])
+        let password = app.secureTextFields["login.password"]
+        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: password)
+        if XCTWaiter.wait(for: [focused], timeout: 3) == .completed {
+            password.typeText("password")
+        } else {
+            enter("password", in: password)
+        }
         app.buttons["login.submit"].tap()
         let target = switch role {
         case "estabelecimento": app.textFields["merchant.walletId"]
