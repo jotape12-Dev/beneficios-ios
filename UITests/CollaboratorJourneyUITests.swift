@@ -255,7 +255,37 @@ final class CollaboratorJourneyUITests: XCTestCase {
 
     /// IOS-M7-5 no fluxo real: os filtros só reaparecem em idle/falha. Com atraso de Debug, cancelar a consulta da
     /// escolhida é determinístico; editar o valor descarta a escolha e a nova pergunta usa o valor editado.
-    func testEditingAmountAfterCancelledSelectionUsesNewAmount() {
+    /// Cria recusas de categoria (carteira Alimentação no caixa de refeição): não movimentam saldo.
+    /// Só escreve numa API em 127.0.0.1.
+    private func declinePurchasesOf8100(count: Int) async throws {
+        let base = try XCTUnwrap(app.launchEnvironment["BENEFICIOS_API_BASE_URL"])
+        try XCTSkipUnless(URL(string: base)?.host == "127.0.0.1", "Só cria dados numa API local.")
+        func post(_ path: String, body: [String: Any], headers: [String: String] = [:]) async throws -> (Data, Int) {
+            var request = URLRequest(url: try XCTUnwrap(URL(string: base + path)))
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
+            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+        struct Login: Decodable { let accessToken: String }
+        let (data, _) = try await post("/auth/login", body: ["username": "estabelecimento.demo@example.invalid",
+                                                             "password": "password"])
+        let token = try JSONDecoder().decode(Login.self, from: data).accessToken
+        for _ in 0..<count {
+            let (_, status) = try await post(
+                "/compras",
+                body: ["carteiraId": "10000000-0000-0000-0000-000000000002", "valorCentavos": 8100],
+                headers: ["Authorization": "Bearer " + token, "Idempotency-Key": UUID().uuidString])
+            XCTAssertEqual(status, 422, "a compra de outra categoria deve ser recusada")
+        }
+    }
+
+    @MainActor
+    func testEditingAmountAfterCancelledSelectionUsesNewAmount() async throws {
+        // Não depende do histórico: com compras mais novas, as de R$ 81,00 do seed saem da busca.
+        try await declinePurchasesOf8100(count: 2)
         app.terminate()
         app.launchEnvironment["BENEFICIOS_UITEST_DIAGNOSIS_DELAY_MS"] = "4000"
         app.launch()
@@ -280,8 +310,11 @@ final class CollaboratorJourneyUITests: XCTestCase {
         replaceText(in: amount, with: "81,01", placeholder: "Valor (opcional), ex.: 81,00")
         XCTAssertFalse(selected.exists, "IOS-M7-5: editar o valor descarta a escolha")
         scrollTo(ask); ask.tap()
-        let draft = app.staticTexts["diagnosis.draft"]
-        XCTAssertTrue(draft.waitForExistence(timeout: 20) || revealInList(draft), "81,01 sem correspondência => falta de evidência")
+        // Sem correspondência para 81,01. Com histórico longo, o serviço para antes do fim e diz que restam páginas.
+        let noMatch = app.staticTexts.matching(NSPredicate(
+            format: "label BEGINSWITH 'Nenhuma tentativa correspondente' OR label BEGINSWITH 'Restam páginas'")).firstMatch
+        XCTAssertTrue(noMatch.waitForExistence(timeout: 20) || revealInList(noMatch), "81,01 sem correspondência")
+        XCTAssertEqual(candidates.count, 0)
         capture("ios-m7-5-cancelar-editar-valor")
     }
 }
