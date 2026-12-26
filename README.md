@@ -4,6 +4,18 @@ App iOS de **estudo** (SwiftUI, iOS 17+) que consome a API de benefícios corpor
 
 > Dados fictícios. **Não é produção.** Nenhum segredo, e-mail pessoal ou empresa real no repositório.
 
+> **A IA deste projeto está NÃO APROVADA.** No [test-v8](https://github.com/jotape12-Dev/benefits-intelligence#resultado-do-test-v8-não-aprovado), o assistente reconheceu só 13 de 38 perguntas sobre saldo, a fidelidade financeira de C (a configuração com modelo) ficou em 58/62, a abstenção em 21/30 e duas credenciais fictícias chegaram ao modelo local. O app mostra respostas desse assistente: não as trate como confiáveis.
+
+[Roteiro de demonstração](https://github.com/jotape12-Dev/benefits-intelligence/blob/main/docs/roteiro.md) · [Telas](#telas)
+
+## Os três repositórios
+
+| Repositório | Papel |
+|---|---|
+| [beneficios-api](https://github.com/jotape12-Dev/beneficios-api) | Java. Guarda o dinheiro: crédito, compra, confirmação, estorno e o registro de cada tentativa. Decide o que é aceito. |
+| [beneficios-ios](https://github.com/jotape12-Dev/beneficios-ios) | App de colaborador, caixa e RH. Fala com o Java para operar e com o BI para perguntar. |
+| [benefits-intelligence](https://github.com/jotape12-Dev/benefits-intelligence) | Assistente e painel `/ops`. Lê o Java com o token do próprio titular e explica. Não autoriza nem movimenta dinheiro. |
+
 ## Confirmar uma compra de valor alto
 
 Use duas sessões simultâneas, uma no caixa e outra no aparelho do colaborador. Na configuração padrão da API Java (`25955c4`), o fluxo começa em **R$ 200,00**, inclusive.
@@ -22,21 +34,13 @@ Cada toque em **Confirmar compra** envia o código no máximo uma vez. Se a sess
 
 O caixa mantém as referências só na sessão atual. Sair ou fechar o app pode deixá-las inacessíveis até vencerem. A tela do colaborador oculta o código ao perder o foco. Atualize a lista para verificar se a compra ainda está pendente.
 
-| Caixa antes de digitar | Carteira antes de revelar |
-|---|---|
-| <img src="docs/screenshots/confirmacao-caixa.png" alt="Compra pendente com referência, validade e campo protegido" width="300"> | <img src="docs/screenshots/confirmacao-carteira.png" alt="Mesma referência na carteira, com o código oculto" width="300"> |
-
 ## Entender uma compra recusada
 
 Uma compra recusada não aparece no extrato. O colaborador vê as tentativas, abre uma delas e toca em **Entender esta compra** para receber o motivo registrado e o saldo no momento da decisão. Também pode perguntar sobre uma compra com suas palavras, continuar a busca quando restam tentativas a consultar, e procurar estabelecimentos próximos que aceitam a categoria, por bairro ou localização aproximada.
 
 Quando a recusa foi por categoria e tem até 3 dias, o colaborador também pode tocar em **Relatar esta recusa**. Ele escreve o texto, revisa e só então toca em **Enviar relato**. O app envia a tentativa e o texto, uma vez por toque, e nunca reenvia sozinho. Se a resposta se perder, o app avisa que não sabe se o relato chegou. O serviço aceita um relato por pessoa, loja e dia, guarda um código no lugar do nome e não muda o resultado da compra. A rota só fica ligada em [`RELATO=app make demo-ciclo`](https://github.com/jotape12-Dev/benefits-intelligence#ver-uma-recusa-virar-alerta). Nos outros modos, o app mostra que o ambiente não recebe relatos. O resumo para atendimento, que aparece quando nenhuma compra é encontrada, continua sem envio.
 
-| Motivo de uma recusa | Alternativas próximas |
-|---|---|
-| <img src="docs/evidence/m7/recusa-claro-padrao.png" alt="Tentativa recusada por saldo insuficiente, com a explicação do diagnóstico" width="300"> | <img src="docs/evidence/m7/alternativas-claro-padrao.png" alt="Lista de estabelecimentos fictícios que aceitam a categoria no bairro" width="300"> |
-
-Capturas do simulador com dados fictícios. O diagnóstico depende da [API com evidência de tentativas](https://github.com/jotape12-Dev/beneficios-api) e do serviço [Benefits Intelligence](https://github.com/jotape12-Dev/benefits-intelligence), que roda localmente (`DIAGNOSIS_BASE_URL` em `Config/Debug.xcconfig`, padrão `http://localhost:18000`). A instância pública de demonstração da API foi atualizada em 25/12/2026 para a API `f185f8f` (migração `V10`) e expõe a evidência de tentativas; o diagnóstico em si continua exigindo o Benefits Intelligence local. As limitações e os resultados medidos estão no README do Benefits Intelligence.
+O diagnóstico depende da [API com evidência de tentativas](https://github.com/jotape12-Dev/beneficios-api) e do serviço [Benefits Intelligence](https://github.com/jotape12-Dev/benefits-intelligence), que roda localmente (`DIAGNOSIS_BASE_URL` em `Config/Debug.xcconfig`, padrão `http://localhost:18000`). A instância pública de demonstração da API foi atualizada em 25/12/2026 para a API `f185f8f` (migração `V10`) e expõe a evidência de tentativas; o diagnóstico em si continua exigindo o Benefits Intelligence local. As limitações e os resultados medidos estão no README do Benefits Intelligence.
 
 ## Por que meu saldo mudou?
 
@@ -122,13 +126,14 @@ xcodebuild test -project BeneficiosApp.xcodeproj -scheme BeneficiosApp \
 
 ### Testes de interface contra Java local
 
-Use o seed padrão da API em uma base **isolada e descartável**, sem pendências anteriores. O teste credita a carteira de demonstração, cria uma compra, verifica o saldo antes e depois de errar o código, confirma pelo caixa e repete o POST para conferir que o saldo caiu uma única vez. O teste consulta o código como titular e o digita com `typeText`. O `.xcresult` pode conter o texto digitado. Mantenha o resultado local e descarte-o após a verificação. Uma segunda compra fica pendente para as capturas do caixa e da carteira, ambas com o código oculto. Descarte a base ao final.
+Use o seed padrão da API em uma base **isolada e descartável**, sem pendências anteriores. `UITests/ConfirmationUITests` tem cinco testes:
 
-O segundo teste copia o identificador da carteira de refeição como colaborador, entra como estabelecimento e verifica se o toque em **Colar** preenche o campo com o mesmo identificador. Ele substitui o conteúdo da área de transferência do simulador.
+- **Confirmação:** credita, cobra um valor alto, erra o código, confirma e repete o POST para conferir um único débito. O teste lê o código como titular e o digita; o `.xcresult` pode conter esse texto, então mantenha-o local e descarte-o.
+- **Colar no caixa** e **colar no RH:** copiam o identificador da carteira e conferem o campo. Substituem a área de transferência do simulador.
+- **Maior texto:** confere que os botões não partem palavras no caixa e no histórico.
+- **Histórico de vendas:** cria 21 compras, estorna a mais recente, confere um único estorno e carrega a segunda página. Exige a API no commit `7f9c263` ou posterior.
 
-O terceiro teste cria 21 compras, abre o histórico de vendas, estorna a mais recente, confere o saldo e um único estorno no servidor e carrega a segunda página. Exige a API no commit `7f9c263` ou posterior.
-
-Com o projeto gerado e a API na porta local escolhida, execute o exemplo ajustando a porta e o simulador. Sem a variável de ambiente local os três testes são pulados.
+Com o projeto gerado e a API na porta local escolhida, execute o exemplo ajustando a porta e o simulador. Sem a variável de ambiente local, os cinco são pulados.
 
 ```bash
 TEST_RUNNER_CONFIRMATION_LOCAL_URL=http://127.0.0.1:19761 \
@@ -178,15 +183,17 @@ São dois jobs em paralelo:
 - O iOS pode oferecer salvar a senha do login (comportamento padrão do sistema; o app não a guarda). Reinstalar o app não apaga o Keychain: o token é restaurado até expirar.
 - O backend, inclusive a instância pública de demonstração, não é produção; não há afirmação de números de concorrência além do README da API.
 
-## Prints
+## Telas
 
-Capturas do simulador contra dados fictícios do seed local.
+Capturas de 26/12/2026, num simulador de iPhone 17 contra a demo local, com dados fictícios.
 
-| Login | Colaborador |
-|---|---|
-| ![Login: usuário e senha](docs/screenshots/login.png) | ![Colaborador: saldo por carteira e extrato](docs/screenshots/colaborador.png) |
-| **Estabelecimento** | **RH** |
-| ![Estabelecimento: compra e histórico da sessão](docs/screenshots/estabelecimento.png) | ![RH: crédito em carteira](docs/screenshots/rh.png) |
+| Login | RH confere antes de creditar | Caixa aguardando o código |
+|---|---|---|
+| <img src="docs/screenshots/login.png" alt="Login com campos rotulados" width="260"> | <img src="docs/screenshots/rh.png" alt="Folha com valor e carteira antes de creditar" width="260"> | <img src="docs/screenshots/confirmacao-caixa.png" alt="Compra pendente no caixa, com referência e campo do código" width="260"> |
+| **Carteira, com compra a confirmar** | **Confirmações, código oculto** | **Por que meu saldo mudou?** |
+| <img src="docs/screenshots/colaborador.png" alt="Saldos por carteira e aviso de compra a confirmar" width="260"> | <img src="docs/screenshots/confirmacao-carteira.png" alt="Pendências com valor, referência e código oculto" width="260"> | <img src="docs/screenshots/saldo-mudou.png" alt="Resposta sobre a mudança do saldo" width="260"> |
+| **Recusa explicada** | **Alternativas próximas** | |
+| <img src="docs/screenshots/recusa.png" alt="Recusa por categoria com motivo e explicação" width="260"> | <img src="docs/screenshots/alternativas.png" alt="Estabelecimentos fictícios do bairro" width="260"> | |
 
 Fluxo e textos de erro das telas: [docs/UI.md](docs/UI.md).
 
