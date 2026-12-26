@@ -104,6 +104,11 @@ enum DiagnosisText {
         }
     }
 
+    static let searchEnded = "A busca terminou sem outras opções. Escolha uma das tentativas abaixo ou mude a busca."
+    static let searchRestart = "Não foi possível continuar de onde a busca parou. Busque de novo desde o começo."
+
+    static func searchProgress(_ queries: Int) -> String { "Consultas feitas nesta busca: \(queries)" }
+
     static func source(_ e: DiagnosisEvidence) -> String {
         switch e {
         case .decision: return "Registro da decisão da compra"

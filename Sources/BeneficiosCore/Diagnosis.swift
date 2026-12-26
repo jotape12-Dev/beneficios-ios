@@ -244,6 +244,20 @@ public struct DiagnosisResponse: Codable, Equatable, Sendable {
         self.candidatesNextCursor = candidatesNextCursor
         self.supportDraft = supportDraft
     }
+
+    /// Resposta de uma continuação somada às opções já mostradas: elas continuam valendo. Sem opção anterior,
+    /// ou se a resposta não for de busca, fica como veio.
+    public func continuing(_ found: [DiagnosisCandidate], endMessage: String) -> DiagnosisResponse {
+        guard !found.isEmpty, outcome == .needsSelection || outcome == .insufficientEvidence else { return self }
+        let known = Set(found.map(\.attemptId))
+        let all = found + candidates.filter { !known.contains($0.attemptId) }
+        // No fim sem novidade, o serviço diz que nada foi encontrado e traz rascunho: falso para a busca inteira.
+        let ended = candidates.isEmpty && candidatesNextCursor == nil
+        return DiagnosisResponse(requestId: requestId, outcome: .needsSelection, asOf: asOf,
+                                 message: ended ? endMessage : message, nextAction: .selectAttempt,
+                                 evidence: evidence, mode: mode, realModelStages: realModelStages, candidates: all,
+                                 candidatesHasMore: candidatesHasMore, candidatesNextCursor: candidatesNextCursor)
+    }
 }
 
 /// `GET /v1/attempts`: projeção mínima (sem motivo).
@@ -317,6 +331,15 @@ public struct DiagnosisRequest: Equatable, Sendable {
         if SensitiveText.looksSensitive(trimmed) { throw DiagnosisError.sensitiveQuestion }
         self.question = trimmed
         self.selector = selector
+        self.cursor = cursor
+    }
+
+    /// Mesma pergunta e mesmos filtros a partir de `cursor`. O cursor só vale para a busca que o devolveu.
+    public func continuing(from cursor: String) -> DiagnosisRequest { DiagnosisRequest(self, cursor: cursor) }
+
+    private init(_ base: DiagnosisRequest, cursor: String) {
+        question = base.question
+        selector = base.selector
         self.cursor = cursor
     }
 

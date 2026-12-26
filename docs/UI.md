@@ -53,6 +53,8 @@ Campos com rótulo visível (`LabeledField`); a ação principal (`PrimaryButton
 
 **Resposta do assistente.** Abaixo de cada resposta há a linha de origem, derivada só de `mode` e `realModelStages`; combinação desconhecida ou contraditória mostra "Origem não identificada". Resposta e erro são anunciados ao VoiceOver sem mover o foco (`Announcer`). O anúncio tem teste de unidade, mas não foi ouvido em aparelho.
 
+**Busca com páginas restantes.** Quando a resposta traz `candidatesNextCursor`, a tela mostra **Continuar a busca**, que repete a pergunta e os filtros que abriram a busca, a partir do cursor. Uma consulta por toque; as opções já mostradas ficam e a contagem de consultas aparece. **Mudar a busca** volta aos campos preenchidos, e a busca seguinte começa do início: editar pergunta, valor ou data descarta o cursor. Falha temporária mantém o ponto e oferece **Tentar novamente**; 422 na continuação é tratado como cursor recusado e oferece **Buscar de novo**. No fim, sem nenhuma opção, vale a resposta do serviço; com opções já mostradas, o app diz que a busca terminou e as mantém.
+
 **Data da compra.** Nos tamanhos de acessibilidade, o rótulo fica acima do seletor, e a letra do seletor para de crescer em `accessibility2`, para caber no iPhone SE.
 
 Sem auditoria completa de VoiceOver nem teste em aparelho real (limite declarado). O iOS ainda corta, com letra grande, o texto dentro de campos de uma linha e o texto de exemplo da pergunta opcional.
