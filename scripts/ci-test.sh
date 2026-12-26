@@ -2,9 +2,16 @@
 # Resolve dinamicamente um simulador iPhone do runtime iOS mais novo, sobe e roda os testes.
 # Saída: $OUT_DIR/xcodebuild.log, $OUT_DIR/Test.xcresult e $OUT_DIR/DerivedData (cobertura; OUT_DIR padrão:
 # $RUNNER_TEMP ou /tmp).
+# SCHEME escolhe o scheme (padrão: BeneficiosApp). ONLY_TESTING limita a um teste ou classe, sem cobertura e em série.
 set -uo pipefail
 OUT_DIR="${OUT_DIR:-${RUNNER_TEMP:-/tmp}}"
 LOG="$OUT_DIR/xcodebuild.log"; RESULT="$OUT_DIR/Test.xcresult"; DERIVED="$OUT_DIR/DerivedData"
+SCHEME="${SCHEME:-BeneficiosApp}"; ONLY_TESTING="${ONLY_TESTING:-}"
+if [ -n "$ONLY_TESTING" ]; then
+  OPTIONS=("-only-testing:$ONLY_TESTING" -parallel-testing-enabled NO)
+else
+  OPTIONS=(-enableCodeCoverage YES)
+fi
 : > "$LOG"
 
 echo "== Auditoria do ambiente ==" | tee -a "$LOG"
@@ -38,8 +45,8 @@ xcrun simctl bootstatus "$UDID" -b 2>&1 | tee -a "$LOG"
 
 run() {
   rm -rf "$RESULT"
-  xcodebuild test -project BeneficiosApp.xcodeproj -scheme BeneficiosApp \
-    -destination "id=$UDID" -enableCodeCoverage YES -derivedDataPath "$DERIVED" \
+  xcodebuild test -project BeneficiosApp.xcodeproj -scheme "$SCHEME" \
+    -destination "id=$UDID" "${OPTIONS[@]}" -derivedDataPath "$DERIVED" \
     -resultBundlePath "$RESULT" 2>&1 | tee -a "$LOG"
   return "${PIPESTATUS[0]}"
 }
@@ -49,5 +56,10 @@ if [ $status -ne 0 ] && tail -n 80 "$LOG" | grep -q "Unable to find a device"; t
   echo "== Repetição única: destino não encontrado ==" | tee -a "$LOG"
   sleep 15; xcrun simctl bootstatus "$UDID" -b 2>&1 | tee -a "$LOG"
   run; status=$?
+fi
+# Um filtro que não acha testes (classe renomeada, por exemplo) não pode passar por verde.
+if [ $status -eq 0 ] && [ -n "$ONLY_TESTING" ] && ! grep -Eq "Executed [1-9][0-9]* tests?" "$LOG"; then
+  echo "Nenhum teste executado para $ONLY_TESTING." | tee -a "$LOG"
+  status=1
 fi
 exit $status

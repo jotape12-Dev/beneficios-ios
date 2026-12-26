@@ -12,9 +12,22 @@ permissions:
 # conforme runner-images; o simulador é resolvido por UDID em scripts/ci-test.sh. O código deve compilar com Xcode 26.6 (sem APIs do Xcode 27).
 jobs:
   test:
-    name: Core + App (xcodebuild, simulador)
+    name: ${{ matrix.name }}
     runs-on: macos-26
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Core + App (xcodebuild, simulador)
+            suite: unidade
+            artifact: test-results
+          # Só as classes de UITests que respondem pelos serviços dentro do próprio teste (sem Java, BI ou Docker).
+          - name: Interface sem serviços (simulador)
+            suite: interface
+            artifact: test-results-interface
+            scheme: BeneficiosUITests
+            only: UITests/SearchContinuationUITests
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Selecionar Xcode 26.6
@@ -23,6 +36,7 @@ jobs:
           xcodebuild -version
           swift --version
       - name: Checar ATS/https do Release
+        if: matrix.suite == 'unidade'
         run: scripts/check-ats.sh
       # XcodeGen 2.49.1 + SHA-256 FIXOS. Procedência do hash: conferido em 2026-12-15 contra o campo `digest`
       # da API de releases:  gh api repos/yonaskolb/XcodeGen/releases/tags/2.49.1 --jq '.assets[]|{name,digest}'
@@ -36,18 +50,21 @@ jobs:
           echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
       - name: Gerar projeto
         run: xcodegen --version && xcodegen generate
-      - name: Testes (Core + App, simulador resolvido dinamicamente)
+      - name: Testes (simulador resolvido dinamicamente)
+        env:
+          SCHEME: ${{ matrix.scheme }}
+          ONLY_TESTING: ${{ matrix.only }}
         run: scripts/ci-test.sh
       # Informativo: sem meta mínima e sem reprovar o job (falha do relatório não esconde falha de teste).
       - name: Relatório de cobertura
-        if: always()
+        if: always() && matrix.suite == 'unidade'
         continue-on-error: true
         run: scripts/coverage_report.py "$RUNNER_TEMP/Test.xcresult" "$RUNNER_TEMP/DerivedData" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Publicar log completo e xcresult
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results
+          name: ${{ matrix.artifact }}
           path: |
             ${{ runner.temp }}/xcodebuild.log
             ${{ runner.temp }}/Test.xcresult
