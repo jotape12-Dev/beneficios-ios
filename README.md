@@ -4,7 +4,7 @@ App iOS de **estudo** (SwiftUI, iOS 17+) que consome a API de benefícios corpor
 
 > Dados fictícios. **Não é produção.** Nenhum segredo, e-mail pessoal ou empresa real no repositório.
 
-> **A IA deste projeto está NÃO APROVADA.** No [test-v8](https://github.com/jotape12-Dev/benefits-intelligence#resultado-do-test-v8-não-aprovado), o assistente reconheceu só 13 de 38 perguntas sobre saldo, a fidelidade financeira de C (a configuração com modelo) ficou em 58/62, a abstenção em 21/30 e duas credenciais fictícias chegaram ao modelo local. O app mostra respostas desse assistente: não as trate como confiáveis.
+> **A IA deste projeto está NÃO APROVADA.** No [test-v8](https://github.com/jotape12-Dev/benefits-intelligence#resultado-do-test-v8-não-aprovado), o assistente reconheceu só 13 de 38 perguntas sobre saldo, a fidelidade financeira de C (a configuração com modelo) ficou em 58/62, a abstenção em 21/30 e duas credenciais fictícias chegaram ao modelo local. A entrega está bloqueada em A, B e C, inclusive no modo por regras, sem modelo. O app mostra respostas desse assistente: não as trate como confiáveis.
 
 [Roteiro de demonstração](https://github.com/jotape12-Dev/benefits-intelligence/blob/main/docs/roteiro.md) · [Telas](#telas)
 
@@ -14,7 +14,7 @@ App iOS de **estudo** (SwiftUI, iOS 17+) que consome a API de benefícios corpor
 |---|---|
 | [beneficios-api](https://github.com/jotape12-Dev/beneficios-api) | Java. Guarda o dinheiro: crédito, compra, confirmação, estorno e o registro de cada tentativa. Decide o que é aceito. |
 | [beneficios-ios](https://github.com/jotape12-Dev/beneficios-ios) | App de colaborador, caixa e RH. Fala com o Java para operar e com o BI para perguntar. |
-| [benefits-intelligence](https://github.com/jotape12-Dev/benefits-intelligence) | Assistente e painel `/ops`. Lê o Java com o token do próprio titular e explica. Não autoriza nem movimenta dinheiro. |
+| [benefits-intelligence](https://github.com/jotape12-Dev/benefits-intelligence) | Assistente e painel `/ops`. O assistente lê o Java com o token do próprio titular e explica. O painel tem token próprio e mostra histórico sintético; só em `make demo-ciclo` entram contagens do Java por loja e hora (sem pessoa, carteira ou valor) e relatos escritos no app. Nenhum dos dois autoriza nem movimenta dinheiro. |
 
 ## Confirmar uma compra de valor alto
 
