@@ -64,7 +64,7 @@ struct ReportView: View {
                     .accessibilityIdentifier("report.sending")
             } else if !model.isClosed {
                 Button("Enviar relato") { Task { await model.confirm() } }
-                    .buttonStyle(.borderedProminent)
+                    .filledButton()
                     .accessibilityIdentifier("report.send")
                 Button("Editar") { model.edit() }
                     .accessibilityIdentifier("report.edit")

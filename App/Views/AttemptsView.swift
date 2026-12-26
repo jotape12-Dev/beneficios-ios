@@ -98,13 +98,8 @@ struct AttemptDetailView: View {
         List {
             if let h = model.header {
                 Section {
-                    LabeledContent("Situação", value: AttemptText.status(h.status)).readableValue()
-                        .accessibilityIdentifier("attempt.status")
-                    LabeledContent("Valor") { MoneyText(cents: h.amountCents) }.readableValue()
-                        .accessibilityIdentifier("attempt.amount")
-                    LabeledContent("Local", value: AttemptText.merchant(h.merchantId)).readableValue()
-                    LabeledContent("Quando", value: DateFormatting.formatPtBR(h.occurredAt)).readableValue()
-                        .accessibilityIdentifier("attempt.occurredAt")
+                    AttemptHeader(status: h.status, cents: h.amountCents, merchantId: h.merchantId,
+                                  occurredAt: h.occurredAt)
                     LabeledContent("Carteira usada", value: CategoryLabel.text(for: h.walletCategory)).readableValue()
                     LabeledContent("Categoria aceita", value: CategoryLabel.text(for: h.acceptedCategory)).readableValue()
                     if let reason = h.reason {
@@ -174,10 +169,57 @@ struct AttemptDetailView: View {
     }
 }
 
+/// Primeiro bloco do detalhe: o que aconteceu, quanto, onde e quando.
+private struct AttemptHeader: View {
+    let status: AttemptStatus
+    let cents: Int64
+    let merchantId: UUID
+    let occurredAt: Date
+
+    private var statusColor: Color {
+        switch status {
+        case .approved: return .textPositive
+        case .declined: return .textNegative
+        case .pendingConfirmation: return .textWarning
+        default: return .textSecondary
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label {
+                Text(AttemptText.status(status))
+            } icon: {
+                // Informativo: nunca na cor de ação.
+                Image(systemName: AttemptText.symbol(status)).foregroundStyle(statusColor)
+            }
+            .font(.headline)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Situação: \(AttemptText.status(status))")
+                .accessibilityIdentifier("attempt.status")
+            MoneyText(cents: cents).font(.largeTitle.bold().monospacedDigit())
+                .accessibilityLabel("Valor \(Money.format(cents: cents))")
+                .accessibilityIdentifier("attempt.amount")
+            Text(AttemptText.merchant(merchantId))
+                .fixedSize(horizontal: false, vertical: true)
+            Text(DateFormatting.formatPtBR(occurredAt)).font(.subheadline).foregroundStyle(.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("attempt.occurredAt")
+        }
+        .padding(.vertical, 4)
+    }
+}
+
 struct DiagnosisSection: View {
     @Bindable var model: DiagnosisViewModel
     let decisionDate: Date?
     @State private var showDetails = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Lado a lado, com letra grande, os dois botões partiam a palavra ao meio.
+    private var draftActions: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+    }
 
     var body: some View {
         Section {
@@ -196,7 +238,7 @@ struct DiagnosisSection: View {
                     if let requestId { Text("Referência: \(requestId)").font(.caption2.monospaced()).textSelection(.enabled) }
                 }
                 Button("Entender esta compra") { model.ask() }
-                    .buttonStyle(.borderedProminent)
+                    .filledButton()
                     .accessibilityIdentifier("diagnosis.ask")
             case .checking:
                 HStack {
@@ -251,12 +293,24 @@ struct DiagnosisSection: View {
                 Text("Resumo para o atendimento").font(.headline)
                 Text(draft.plainText).font(.callout).textSelection(.enabled)
                     .accessibilityIdentifier("diagnosis.draft")
-                HStack {
-                    ShareLink("Compartilhar", item: draft.plainText).accessibilityIdentifier("diagnosis.draft.share")
-                    Spacer()
+                draftActions {
+                    ShareLink(item: draft.plainText) {
+                        // No tamanho de acessibilidade o ícone se sobrepõe ao texto e a palavra quebra:
+                        // fica só o texto, numa linha, reduzindo o necessário.
+                        Group {
+                            if typeSize.isAccessibilitySize {
+                                Text("Compartilhar").lineLimit(1).minimumScaleFactor(0.6)
+                            } else {
+                                Label("Compartilhar", systemImage: "square.and.arrow.up")
+                            }
+                        }
+                        .frame(minHeight: 44)
+                    }
+                        .accessibilityIdentifier("diagnosis.draft.share")
+                    if !typeSize.isAccessibilitySize { Spacer() }
                     // A cor vai no rótulo: com `role: .destructive`, o `tint` não vale e o vermelho do sistema fica em 3,57.
                     Button(role: .destructive) { model.discardDraft() } label: {
-                        Text("Descartar").foregroundStyle(.textNegative)
+                        Text("Descartar").foregroundStyle(.textNegative).frame(minHeight: 44)
                     }
                     .accessibilityIdentifier("diagnosis.draft.discard")
                 }
