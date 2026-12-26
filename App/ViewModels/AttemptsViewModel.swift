@@ -235,7 +235,26 @@ final class DiagnosisViewModel {
     private var generation = 0
     private var task: Task<Void, Never>?
 
-    var question = ""
+    /// Busca com páginas a consultar: o pedido que a abriu e onde ela parou.
+    private struct Search {
+        let request: DiagnosisRequest
+        var cursor: String?
+        var queries = 1
+    }
+
+    private var search: Search?
+    private(set) var isContinuing = false
+    /// Falha ao continuar. `restart`: o serviço recusou o cursor e só resta recomeçar.
+    struct ContinueFailure: Equatable {
+        let message: String
+        let restart: Bool
+        let requestId: String?
+    }
+    private(set) var continueFailure: ContinueFailure? {
+        didSet { if let continueFailure { Announcer.post("Erro: \(continueFailure.message)") } }
+    }
+
+    var question = "" { didSet { if question != oldValue { dropSearch() } } }
     private(set) var state: State = .idle {
         didSet {
             switch state {
@@ -255,8 +274,8 @@ final class DiagnosisViewModel {
 
     /// Pergunta livre: valor (texto pt-BR) e data opcionais viram `filters` (data no fuso do serviço).
     /// Editar valor/data descarta a escolha anterior: a próxima pergunta volta a usar (e validar) os filtros.
-    var amountInput = "" { didSet { if amountInput != oldValue { selectedCandidate = nil } } }
-    var date = Date() { didSet { if date != oldValue { selectedCandidate = nil } } }
+    var amountInput = "" { didSet { if amountInput != oldValue { selectedCandidate = nil; dropSearch() } } }
+    var date = Date() { didSet { if date != oldValue { selectedCandidate = nil; dropSearch() } } }
     /// Candidato escolhido em NEEDS_SELECTION: a tela mostra o valor/data DELE.
     private(set) var selectedCandidate: DiagnosisCandidate?
 
@@ -273,7 +292,62 @@ final class DiagnosisViewModel {
     /// Mantém pergunta e cabeçalho sobre a MESMA tentativa ("Perguntar de novo" não volta à original).
     var focusedAttemptId: UUID? { selectedCandidate?.attemptId ?? attemptId }
 
+    var canContinue: Bool { search?.cursor != nil }
+    /// Só depois da primeira continuação: a mensagem do serviço pode se repetir, e a tela pareceria parada.
+    var searchQueries: Int? { search.flatMap { $0.queries > 1 ? $0.queries : nil } }
+    /// Resultado de busca sem compra explicada: dá para trocar pergunta, valor ou data.
+    var canChangeSearch: Bool {
+        guard attemptId == nil, selectedCandidate == nil, let outcome = response?.outcome else { return false }
+        return outcome == .needsSelection || outcome == .insufficientEvidence
+    }
+
     func ask() { start(selecting: focusedAttemptId) }
+
+    /// Volta aos campos, preenchidos. A próxima busca começa do início.
+    func changeSearch() {
+        dropSearch()
+        state = .idle
+    }
+
+    /// Consulta as próximas páginas com a pergunta e os filtros que abriram a busca. Uma consulta por toque.
+    /// Em falha, as opções e o ponto da busca ficam.
+    func continueSearch() {
+        guard let current = search, let cursor = current.cursor, let shown = response, !isContinuing else { return }
+        generation += 1
+        let gen = generation
+        isContinuing = true
+        continueFailure = nil
+        let runner = self.runner
+        task = Task { [weak self] in
+            do {
+                let next = try await runner.run(current.request.continuing(from: cursor))
+                guard let self, gen == self.generation, !Task.isCancelled else { return }
+                self.isContinuing = false
+                self.search?.cursor = next.candidatesNextCursor
+                self.search?.queries += 1
+                self.state = .answered(next.continuing(shown.candidates, endMessage: DiagnosisText.searchEnded))
+            } catch {
+                guard let self, gen == self.generation, !Task.isCancelled, !(error is CancellationError) else { return }
+                self.isContinuing = false
+                if ErrorMessageMapper.isSessionExpired(error) { self.dropSearch(); self.state = .idle; self.onSessionExpired(); return }
+                let requestId = (error as? DiagnosisError)?.requestId
+                // A pergunta e os filtros já foram aceitos: 422 aqui é o cursor.
+                if case DiagnosisError.invalidInput? = error as? DiagnosisError {
+                    self.search?.cursor = nil
+                    self.continueFailure = ContinueFailure(message: DiagnosisText.searchRestart, restart: true, requestId: requestId)
+                } else {
+                    self.continueFailure = ContinueFailure(message: DiagnosisText.errorMessage(error), restart: false, requestId: requestId)
+                }
+            }
+        }
+    }
+
+    /// O cursor só vale para a pergunta e os filtros que o geraram.
+    private func dropSearch() {
+        if isContinuing { generation += 1; task?.cancel(); task = nil; isContinuing = false }
+        search = nil
+        continueFailure = nil
+    }
 
     /// NEEDS_SELECTION: o colaborador escolhe o candidato; a pergunta é refeita para ele.
     func select(_ candidate: DiagnosisCandidate) {
@@ -285,6 +359,7 @@ final class DiagnosisViewModel {
     func cancel() {
         generation += 1
         task?.cancel(); task = nil
+        isContinuing = false
         if state == .checking { state = .idle }
     }
 
@@ -319,6 +394,7 @@ final class DiagnosisViewModel {
             questionError = "A pergunta deve ter até 500 caracteres."
             return
         }
+        dropSearch()
         task?.cancel()
         generation += 1
         let gen = generation
@@ -329,6 +405,7 @@ final class DiagnosisViewModel {
             do {
                 let response = try await runner.run(request)
                 guard let self, gen == self.generation, !Task.isCancelled else { return }
+                if let cursor = response.candidatesNextCursor { self.search = Search(request: request, cursor: cursor) }
                 self.state = .answered(response)
             } catch {
                 guard let self, gen == self.generation, !Task.isCancelled, !(error is CancellationError) else { return }

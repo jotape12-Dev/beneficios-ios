@@ -287,6 +287,7 @@ struct DiagnosisSection: View {
                 .accessibilityIdentifier("diagnosis.candidate.\(c.attemptId.uuidString.lowercased())")
             }
         }
+        continuation
         if let step = DiagnosisText.nextStep(r.nextAction) {
             InfoLabel(text: step, symbol: "info.circle").accessibilityIdentifier("diagnosis.nextStep")
         }
@@ -333,8 +334,34 @@ struct DiagnosisSection: View {
             LabeledContent("Referência", value: r.requestId).font(.caption.monospaced()).readableValue()
         }
         .accessibilityIdentifier("diagnosis.details")
+        if model.canChangeSearch {
+            Button("Mudar a busca") { model.changeSearch() }
+                .disabled(model.isContinuing)
+                .accessibilityIdentifier("diagnosis.changeSearch")
+        }
         Button("Perguntar de novo") { model.ask() }
             .accessibilityIdentifier("diagnosis.askAgain")
+    }
+
+    /// Restam páginas: continua do ponto em que a busca parou, sem perder as opções já mostradas.
+    @ViewBuilder
+    private var continuation: some View {
+        if let queries = model.searchQueries {
+            Text(DiagnosisText.searchProgress(queries)).font(.footnote).foregroundStyle(.textSecondary)
+                .accessibilityIdentifier("diagnosis.searchProgress")
+        }
+        if let failure = model.continueFailure {
+            ErrorBanner(message: failure.message, retryTitle: failure.restart ? "Buscar de novo" : "Tentar novamente",
+                        identifier: "diagnosis.continueError") {
+                if failure.restart { model.ask() } else { model.continueSearch() }
+            }
+            if let requestId = failure.requestId {
+                Text("Referência: \(requestId)").font(.caption2.monospaced()).textSelection(.enabled)
+            }
+        } else if model.canContinue {
+            PrimaryButton(title: "Continuar a busca", busyLabel: "Buscando mais tentativas", isBusy: model.isContinuing,
+                          isEnabled: !model.isContinuing, identifier: "diagnosis.continue") { model.continueSearch() }
+        }
     }
 }
 

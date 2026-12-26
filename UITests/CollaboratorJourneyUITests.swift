@@ -317,4 +317,34 @@ final class CollaboratorJourneyUITests: XCTestCase {
         XCTAssertEqual(candidates.count, 0)
         capture("ios-m7-5-cancelar-editar-valor")
     }
+
+    /// Contra os serviços reais: com 16 compras novas de outro valor, a primeira consulta sempre deixa páginas.
+    /// Essas compras tiram as do seed da primeira página e quebram os outros testes: só roda declarado, e por último.
+    @MainActor
+    func testContinuesSearchAgainstRealServices() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["BUSCA_DEMO"] == "1",
+                          "Grava 16 compras na demo. Defina TEST_RUNNER_BUSCA_DEMO=1 para rodar.")
+        try await declinePurchasesOf8100(count: 16)
+        openAttempts()
+        app.buttons["attempts.ask"].tap()
+        let amount = app.textFields["diagnosis.amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 10))
+        amount.tap(); amount.typeText("81,01")
+        let ask = app.buttons["diagnosis.ask"]
+        scrollTo(ask); ask.tap()
+        func message(_ prefix: String) -> XCUIElement {
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+        }
+        XCTAssertTrue(message("Restam páginas").waitForExistence(timeout: 20))
+        capture("busca-real-restam-paginas")
+        let more = app.buttons["diagnosis.continue"], none = message("Nenhuma tentativa correspondente")
+        XCTAssertTrue(revealInList(more) && more.isHittable, "sem como continuar a busca")
+        for _ in 0..<9 where !none.exists {
+            if more.exists && more.isEnabled { more.tap() }
+            _ = none.waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(none.exists, "a busca chega ao fim")
+        XCTAssertFalse(more.exists)
+        capture("busca-real-fim")
+    }
 }

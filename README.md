@@ -28,7 +28,7 @@ O caixa mantém as referências só na sessão atual. Sair ou fechar o app pode 
 
 ## Entender uma compra recusada
 
-Uma compra recusada não aparece no extrato. O colaborador vê as tentativas, abre uma delas e toca em **Entender esta compra** para receber o motivo registrado e o saldo no momento da decisão. Também pode perguntar sobre uma compra com suas palavras e procurar estabelecimentos próximos que aceitam a categoria, por bairro ou localização aproximada.
+Uma compra recusada não aparece no extrato. O colaborador vê as tentativas, abre uma delas e toca em **Entender esta compra** para receber o motivo registrado e o saldo no momento da decisão. Também pode perguntar sobre uma compra com suas palavras, continuar a busca quando restam tentativas a consultar, e procurar estabelecimentos próximos que aceitam a categoria, por bairro ou localização aproximada.
 
 Quando a recusa foi por categoria e tem até 3 dias, o colaborador também pode tocar em **Relatar esta recusa**. Ele escreve o texto, revisa e só então toca em **Enviar relato**. O app envia a tentativa e o texto, uma vez por toque, e nunca reenvia sozinho. Se a resposta se perder, o app avisa que não sabe se o relato chegou. O serviço aceita um relato por pessoa, loja e dia, guarda um código no lugar do nome e não muda o resultado da compra. A rota só fica ligada em [`RELATO=app make demo-ciclo`](https://github.com/jotape12-Dev/benefits-intelligence#ver-uma-recusa-virar-alerta). Nos outros modos, o app mostra que o ambiente não recebe relatos. O resumo para atendimento, que aparece quando nenhuma compra é encontrada, continua sem envio.
 
@@ -144,7 +144,10 @@ Estes testes dependem de uma demo local e só rodam quando ela é declarada. Sem
 | Teste | Demo no Benefits Intelligence | Variável |
 |---|---|---|
 | `UITests/BalanceChangeUITests` | `make demo-ios` | `TEST_RUNNER_SALDO_DEMO=1` |
+| `CollaboratorJourneyUITests/testContinuesSearchAgainstRealServices` | `make demo-ios`; grava 16 compras e desarruma o seed para os demais | `TEST_RUNNER_BUSCA_DEMO=1` |
 | `UITests/ReportUITests` | `RELATO=app make demo-ciclo`, à espera do envio | `TEST_RUNNER_RELATO_DEMO=1` |
+
+`UITests/SearchContinuationUITests` não precisa de demo nem de variável: o próprio teste responde pelo Java e pelo BI.
 
 Informe os endereços em `TEST_RUNNER_BENEFICIOS_API_BASE_URL` e `TEST_RUNNER_BENEFICIOS_DIAGNOSIS_BASE_URL`. Os testes do saldo comparam a aparência da tela com a declarada: para o modo escuro, use `xcrun simctl ui <simulador> appearance dark` e `TEST_RUNNER_SALDO_ESCURO=1`. Um simulador recém-criado pode precisar reiniciar para aplicar a aparência.
 
