@@ -144,6 +144,7 @@ Estes testes dependem de uma demo local e só rodam quando ela é declarada. Sem
 | Teste | Demo no Benefits Intelligence | Variável |
 |---|---|---|
 | `UITests/BalanceChangeUITests` | `make demo-ios` | `TEST_RUNNER_SALDO_DEMO=1` |
+| `CollaboratorJourneyUITests/testContinuesSearchAgainstRealServices` | `make demo-ios`; grava 16 compras e desarruma o seed para os demais | `TEST_RUNNER_BUSCA_DEMO=1` |
 | `UITests/ReportUITests` | `RELATO=app make demo-ciclo`, à espera do envio | `TEST_RUNNER_RELATO_DEMO=1` |
 
 `UITests/SearchContinuationUITests` não precisa de demo nem de variável: o próprio teste responde pelo Java e pelo BI.

@@ -319,8 +319,11 @@ final class CollaboratorJourneyUITests: XCTestCase {
     }
 
     /// Contra os serviços reais: com 16 compras novas de outro valor, a primeira consulta sempre deixa páginas.
+    /// Essas compras tiram as do seed da primeira página e quebram os outros testes: só roda declarado, e por último.
     @MainActor
     func testContinuesSearchAgainstRealServices() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["BUSCA_DEMO"] == "1",
+                          "Grava 16 compras na demo. Defina TEST_RUNNER_BUSCA_DEMO=1 para rodar.")
         try await declinePurchasesOf8100(count: 16)
         openAttempts()
         app.buttons["attempts.ask"].tap()
