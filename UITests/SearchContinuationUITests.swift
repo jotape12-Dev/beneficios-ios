@@ -37,8 +37,7 @@ final class SearchContinuationUITests: XCTestCase {
         let amount = app.textFields["diagnosis.amount"]
         XCTAssertTrue(amount.waitForExistence(timeout: 5))
         XCTAssertEqual(amount.value as? String, "81,00", "o valor digitado continua no campo")
-        amount.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
-        amount.typeText(XCUIKeyboardKey.delete.rawValue + "1")
+        type(XCUIKeyboardKey.delete.rawValue + "1", into: amount, atEnd: true)
         tap("diagnosis.ask")
         XCTAssertTrue(message("Nenhuma tentativa").waitForExistence(timeout: 10))
         let sent = server.diagnoses
@@ -117,9 +116,8 @@ final class SearchContinuationUITests: XCTestCase {
         app.launch()
         let user = app.textFields["login.username"]
         XCTAssertTrue(user.waitForExistence(timeout: 15))
-        user.tap(); user.typeText("pessoa@example.invalid")
-        let password = app.secureTextFields["login.password"]
-        password.tap(); password.typeText("password")
+        type("pessoa@example.invalid", into: user)
+        type("password", into: app.secureTextFields["login.password"])
         app.buttons["login.submit"].tap()
         let entry = app.buttons["collaborator.attempts"], ask = app.buttons["attempts.ask"]
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -136,9 +134,24 @@ final class SearchContinuationUITests: XCTestCase {
     private func search(_ value: String) {
         let amount = app.textFields["diagnosis.amount"]
         XCTAssertTrue(amount.waitForExistence(timeout: 10))
-        amount.tap(); amount.typeText(value)
+        type(value, into: amount)
         tap("diagnosis.ask")
         _ = message("").waitForExistence(timeout: 10)
+    }
+
+    /// Em máquina lenta (CI) o campo ganha o cursor antes de o teclado abrir, e digitar nesse intervalo falha.
+    /// O teclado pode estar aberto por causa do campo anterior: vale o foco deste.
+    private func type(_ text: String, into field: XCUIElement, atEnd: Bool = false) {
+        let ready = NSPredicate { _, _ in
+            self.app.keyboards.firstMatch.exists && field.value(forKey: "hasKeyboardFocus") as? Bool == true
+        }
+        var focused = false
+        for _ in 0..<3 where !focused {
+            if atEnd { field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap() } else { field.tap() }
+            focused = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: ready, object: nil)], timeout: 10) == .completed
+        }
+        XCTAssertTrue(focused, "o campo não recebeu o teclado")
+        field.typeText(text)
     }
 
     private func cents(_ body: [String: Any]) -> Int? { (body["filters"] as? [String: Any])?["amountCents"] as? Int }
